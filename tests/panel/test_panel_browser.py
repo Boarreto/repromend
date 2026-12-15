@@ -383,3 +383,32 @@ def test_provider_icons_render_across_provider_menu_model_list_and_switcher(
     expect(
         switch_menu.locator('.bot-option[data-value=""] .provider-icon[data-provider="add"]')
     ).to_be_visible()
+
+
+def test_diff_opens_line_by_line_and_survives_refresh(panel_page: Page, panel_url: str) -> None:
+    """"Ver diff" mostra só as linhas mudadas, numeradas, e não fecha quando a tela atualiza."""
+    panel_page.goto(f"{panel_url}/ui#incidents/inc-fix-01")
+    button = panel_page.get_by_role("button", name="Ver diff")
+    expect(button).to_have_attribute("aria-expanded", "false")
+    expect(panel_page.locator("#diff")).to_have_count(0)
+
+    button.click()
+    source = panel_page.locator("#diff .diff-file").first
+    expect(source).to_contain_text("app/modules/estoque/service.py")
+    expect(source.locator(".diff-del")).to_have_text(["10−    return saldo // media"])
+    expect(source.locator(".diff-add")).to_have_text(
+        ["10+    return saldo // media if media else 0"]
+    )
+    expect(source.locator(".diff-gap")).to_contain_text("6 linhas iguais")
+    expect(panel_page.locator("#diff .diff-file").last).to_contain_text("teste de regressão")
+
+    panel_page.evaluate("refresh()")
+    expect(panel_page.locator("#diff .diff-add").first).to_be_visible()
+    panel_page.get_by_role("button", name="Fechar diff").click()
+    expect(panel_page.locator("#diff")).to_have_count(0)
+
+
+def test_no_diff_button_without_a_fix(panel_page: Page, panel_url: str) -> None:
+    panel_page.goto(f"{panel_url}/ui#incidents/inc-fail-01")
+    expect(panel_page.locator("#detail")).to_contain_text("inc-fail-01")
+    expect(panel_page.get_by_role("button", name="Ver diff")).to_have_count(0)

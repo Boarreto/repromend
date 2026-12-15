@@ -10,9 +10,11 @@ import json
 import os
 import re
 import socket
+import subprocess
 import threading
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -114,6 +116,27 @@ def _write_progress(store: EventStore, event_id: str, entries: list[dict[str, An
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+# Correção fictícia do incidente inc-fix-01: uma linha trocada no meio de um arquivo maior.
+DIFF_FILE = "app/modules/estoque/service.py"
+DIFF_TEST = "tests/regressions/test_repro_cobertura.py"
+DIFF_BEFORE = (
+    "def calcular_cobertura(saldo: int, media: int) -> int:\n"
+    + "".join(f"    passo_{n} = {n}\n" for n in range(1, 9))
+    + "    return saldo // media\n"
+)
+DIFF_AFTER = DIFF_BEFORE.replace("saldo // media", "saldo // media if media else 0")
+
+
+def _git_repo(repo_dir: Path) -> None:
+    """Repositório de verdade, para o painel comparar a correção com o commit do erro."""
+    source = repo_dir / DIFF_FILE
+    source.parent.mkdir(parents=True)
+    source.write_text(DIFF_BEFORE, encoding="utf-8", newline="\n")
+    identity = ["-c", "user.name=teste", "-c", "user.email=teste@exemplo.test"]
+    for command in (["init", "-q"], ["add", "."], [*identity, "commit", "-q", "-m", "base"]):
+        subprocess.run(["git", "-C", str(repo_dir), *command], check=True, capture_output=True)
+
+
 def _seed_incidents(store: EventStore) -> None:
     """Cria 14 incidentes fictícios cobrindo todos os desfechos e 3 páginas de atividade."""
     now = datetime.now(UTC)
@@ -148,7 +171,7 @@ def _seed_incidents(store: EventStore) -> None:
                     exception_message=f"falha de cálculo fictícia #{i}",
                     culprit_file=file_path,
                     culprit_function=func,
-                    commit_sha="a1b2c3d4e5f6",
+                    commit_sha="HEAD" if i == 1 else "a1b2c3d4e5f6",
                     environment="staging",
                     frames=[
                         StackFrame(
@@ -170,6 +193,12 @@ def _seed_incidents(store: EventStore) -> None:
                         iterations_used=1,
                         root_cause="Divisor zerado sem verificação.",
                         learned_invariant="Checar divisor antes da divisão.",
+                        repro_test_path=DIFF_TEST if i == 1 else None,
+                        patches=(
+                            {DIFF_TEST: "def test_media_zero(): ...\n", DIFF_FILE: DIFF_AFTER}
+                            if i == 1
+                            else {}
+                        ),
                     ),
                 ),
             )
@@ -340,6 +369,8 @@ def panel_daemon(
         "    test_commands: {unit: 'pytest'}\n",
         encoding="utf-8",
     )
+
+    _git_repo(repo_dir)
 
     mp = pytest.MonkeyPatch()
     # Garante que importar repromend.daemon.api nunca crie nem toque em um .repromend real.

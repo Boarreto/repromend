@@ -38,6 +38,7 @@ from repromend.daemon.ingest import (
 )
 from repromend.daemon.orchestrator.loop import HealingOrchestrator, HealingOutcome
 from repromend.daemon.orchestrator.manual_llm import is_manual_model
+from repromend.daemon.patch_diff import patch_diff
 from repromend.daemon.preflight import SCOPE_ERRORS, repo_problem
 from repromend.daemon.proactive import auditor as proactive_auditor
 from repromend.daemon.proactive.diff import collect_changesets, validate_git_ref
@@ -515,6 +516,32 @@ def api_incident(event_id: str) -> dict[str, Any]:
     if detail is None:
         raise HTTPException(status_code=404, detail="Incidente não encontrado")
     return detail
+
+
+@app.get("/api/incidents/{event_id}/diff", dependencies=PROTECTED)
+def api_incident_diff(event_id: str) -> dict[str, Any]:
+    """Linhas que a correção muda em cada arquivo, contra o commit em que o erro aconteceu."""
+    detail = event_store.incident_detail(event_id)
+    if detail is None:
+        raise HTTPException(status_code=404, detail="Incidente não encontrado")
+    outcome = (detail["outcome"] or {}).get("outcome") or {}
+    if not outcome.get("patches"):
+        raise HTTPException(status_code=404, detail="Este incidente não tem correção para mostrar")
+    try:
+        return patch_diff(
+            REPO_PATH,
+            detail["event"]["commit_sha"],
+            outcome["patches"],
+            outcome.get("repro_test_path"),
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail="O commit do incidente não está no repositório desta aplicação",
+        ) from exc
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.warning("Diff do incidente %s falhou: %s", event_id, type(exc).__name__)
+        raise HTTPException(status_code=500, detail="O Git não conseguiu montar o diff") from exc
 
 
 @app.post("/api/incidents/{event_id}/replay", status_code=202, dependencies=PANEL_ACTION)

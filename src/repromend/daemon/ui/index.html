@@ -2493,8 +2493,111 @@
       flex-wrap: wrap;
     }
 
-    .detail-head .replay {
+    .detail-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
       margin-left: auto;
+    }
+
+    .detail-actions .diff-toggle {
+      background: none;
+      color: var(--ink);
+      border: 1px solid var(--rm-border-active);
+    }
+
+    /* Diff da correção: linhas removidas e adicionadas, com o número de cada lado. */
+    .diff-file + .diff-file {
+      margin-top: 18px;
+    }
+
+    .diff-name {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 10px;
+      margin-bottom: 8px;
+      font: 600 12px var(--rm-font-mono);
+      overflow-wrap: anywhere;
+    }
+
+    .diff-name .note,
+    #diff .info {
+      font-weight: 400;
+      color: var(--muted);
+    }
+
+    .diff-count {
+      white-space: nowrap;
+    }
+
+    .diff-code {
+      --diff-add-ink: #6EF2C6;
+      --diff-del-ink: #FF8A96;
+      background: var(--code-bg);
+      border: 1px solid var(--line);
+      border-radius: var(--rm-radius-sm);
+      padding: 8px 0;
+      font: 12px/1.6 var(--rm-font-mono);
+      /* A fonte junta ">=" e "!=" num símbolo só; aqui vale o texto exato. */
+      font-variant-ligatures: none;
+      overflow-x: auto;
+    }
+
+    [data-theme="light"] .diff-code {
+      --diff-add-ink: #065F46;
+      --diff-del-ink: #9F1239;
+    }
+
+    /* Do tamanho da linha mais longa: o fundo colorido acompanha a rolagem para o lado. */
+    .diff-lines {
+      width: max-content;
+      min-width: 100%;
+    }
+
+    .diff-line {
+      display: flex;
+      white-space: pre;
+      padding-right: 14px;
+    }
+
+    .diff-line .num,
+    .diff-line .sign {
+      flex: none;
+      user-select: none;
+      text-align: right;
+      color: var(--rm-text-muted);
+    }
+
+    .diff-line .num {
+      width: 5ch;
+    }
+
+    .diff-line .sign {
+      width: 3ch;
+      padding-right: 1ch;
+      color: inherit;
+    }
+
+    .diff-add {
+      background: rgba(22, 224, 160, 0.14);
+      color: var(--diff-add-ink);
+    }
+
+    .diff-del {
+      background: rgba(255, 77, 94, 0.14);
+      color: var(--diff-del-ink);
+    }
+
+    .diff-add .num,
+    .diff-del .num {
+      color: inherit;
+    }
+
+    .diff-gap {
+      padding: 2px 14px;
+      color: var(--rm-text-muted);
+      user-select: none;
     }
 
     .toast {
@@ -3346,7 +3449,8 @@
       const ev = detail.event;
       const cards = [];
       cards.push(el("div", { class: "card" },
-        el("div", { class: "detail-head" }, badge(detail.status), replayButton(detail)),
+        el("div", { class: "detail-head" }, badge(detail.status),
+          el("div", { class: "detail-actions" }, diffButton(detail), replayButton(detail))),
         el("p", { class: "title" }, `${ev.exception_type}: ${ev.exception_message}`),
         el("dl", {},
           el("dt", {}, "onde"), el("dd", {}, `${ev.culprit_file}:${ev.culprit_function}`),
@@ -3358,6 +3462,8 @@
           (f) => `${f.filename}:${f.lineno} em ${f.function}\n    ${f.code_line || ""}`).join("\n"))),
         ev.request ? fold("request", "requisição (já redigida)", el("pre", {}, JSON.stringify(ev.request, null, 2))) : null,
       ));
+      const diff = diffCard(detail);
+      if (diff) cards.push(diff);
 
       const external = detail.outcome && detail.outcome.outcome && detail.outcome.outcome.external;
       if (external) {
@@ -3416,6 +3522,101 @@
       const scroll = container.scrollTop;
       container.replaceChildren(...cards);
       container.scrollTop = scroll;
+      for (const box of container.querySelectorAll(".diff-code")) {
+        box.scrollLeft = diffScroll.get(box.dataset.key) || 0;
+      }
+    }
+
+    // "Ver diff": a correção linha a linha. O daemon calcula contra o commit do erro, só quando
+    // alguém abre; enquanto a correção for a mesma, a tela reaproveita a resposta.
+    const openDiffs = new Set();
+    const diffCache = new Map();
+    const diffScroll = new Map();
+
+    function patchesOf(detail) {
+      const out = detail.outcome && detail.outcome.outcome;
+      return out && Object.keys(out.patches || {}).length ? out.patches : null;
+    }
+
+    function diffButton(detail) {
+      if (!patchesOf(detail)) return null;
+      const id = detail.event.event_id;
+      const open = openDiffs.has(id);
+      return el("button", {
+        type: "button", class: "replay diff-toggle", "aria-expanded": String(open),
+        onclick: () => {
+          if (open) openDiffs.delete(id); else openDiffs.add(id);
+          renderDetail(detail);
+          document.querySelector("#detail .diff-toggle").focus();
+        },
+      }, open ? "Fechar diff" : "Ver diff");
+    }
+
+    function diffCard(detail) {
+      const patches = patchesOf(detail);
+      const id = detail.event.event_id;
+      if (!patches || !openDiffs.has(id)) return null;
+      const version = JSON.stringify(patches);
+      let entry = diffCache.get(id);
+      if (!entry || entry.version !== version) {
+        entry = { version, data: null, error: null };
+        diffCache.set(id, entry);
+        getJson(`/api/incidents/${encodeURIComponent(id)}/diff`)
+          .then((data) => { entry.data = data; }, (err) => { entry.error = err.message; })
+          .then(() => {
+            if (selected === id && renderedDetailId === id && diffCache.get(id) === entry) {
+              renderDetail(detail);
+            }
+          });
+      }
+      let body;
+      if (entry.error) {
+        body = [
+          el("p", { class: "bad" }, `Não deu para montar o diff: ${entry.error}`),
+          el("button", {
+            type: "button", class: "replay diff-toggle",
+            onclick: () => { diffCache.delete(id); renderDetail(detail); },
+          }, "Tentar de novo")];
+      } else if (!entry.data) body = el("div", { class: "info" }, "Montando o diff…");
+      else body = entry.data.files.map((file) => diffFile(id, file));
+      return el("div", { class: "card", id: "diff" }, el("h2", {}, "Diff da correção"),
+        entry.data ? el("p", { class: "info" },
+          `Comparado com o commit do erro, ${entry.data.commit.slice(0, 7)}.`) : null,
+        body);
+    }
+
+    function diffFile(id, file) {
+      const key = `${id}:${file.path}`;
+      const rows = [];
+      let next = 1;
+      for (const hunk of file.hunks) {
+        const start = hunk[0].old || 1;
+        if (start > next) {
+          const skipped = start - next;
+          rows.push(el("div", { class: "diff-gap" },
+            `⋯ ${skipped} ${skipped === 1 ? "linha igual" : "linhas iguais"}`));
+        }
+        for (const line of hunk) {
+          if (line.old) next = line.old + 1;
+          rows.push(el("div", { class: `diff-line${line.type === "same" ? "" : ` diff-${line.type}`}` },
+            el("span", { class: "num" }, line.old ?? ""),
+            el("span", { class: "num" }, line.new ?? ""),
+            el("span", { class: "sign" }, { add: "+", del: "−" }[line.type] || " "),
+            el("span", {}, line.text)));
+        }
+      }
+      return el("div", { class: "diff-file" },
+        el("div", { class: "diff-name" }, el("span", {}, file.path),
+          el("span", { class: "diff-count" }, el("span", { class: "ok" }, `+${file.added}`), " ",
+            el("span", { class: "bad" }, `−${file.removed}`)),
+          file.is_test ? el("span", { class: "note" }, "teste de regressão") : null,
+          file.is_new ? el("span", { class: "note" }, "arquivo novo") : null),
+        rows.length ? el("div", {
+          class: "diff-code", "data-key": key, tabindex: "0", role: "region",
+          "aria-label": `Diff de ${file.path}`,
+          onscroll: (ev) => diffScroll.set(key, ev.currentTarget.scrollLeft),
+        }, el("div", { class: "diff-lines" }, rows))
+          : el("div", { class: "info" }, "Sem mudança em relação ao commit do erro."));
     }
 
     const RUNNING = ["received", "queued", "running", "waiting_llm"];

@@ -47,7 +47,7 @@ def validate_git_ref(ref: str, label: str = "ref") -> str:
     return ref
 
 
-def _resolve_commit(repo_root: Path, ref: str, label: str) -> str:
+def resolve_commit(repo_root: Path, ref: str, label: str) -> str:
     validate_git_ref(ref, label)
     result = subprocess.run(
         ["git", "-C", str(repo_root), "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"],
@@ -252,8 +252,8 @@ def collect_changesets(
 ) -> list[PRChangeSet]:
     """Extrai o diff `base...head` e agrupa arquivos seguros por agente com modo proativo ativo."""
     repo_root = Path(repo_path).resolve()
-    base_sha = _resolve_commit(repo_root, base, "base")
-    head_sha = _resolve_commit(repo_root, head, "head")
+    base_sha = resolve_commit(repo_root, base, "base")
+    head_sha = resolve_commit(repo_root, head, "head")
 
     result = subprocess.run(
         [

@@ -2,6 +2,8 @@
 
 O painel é a página `/ui` do daemon: incidentes com a linha do tempo do ciclo RED/GREEN e a aba Conexões, onde se configuram o modelo, o GitHub e os alertas.
 
+No incidente corrigido, **Ver diff** mostra só as linhas que a correção muda em cada arquivo, numeradas e comparadas com o commit em que o erro aconteceu. O arquivo inteiro continua em Resultado.
+
 ## Como abrir
 
 Num terminal, na pasta do ReproMend, com o Docker rodando:
