@@ -81,3 +81,38 @@ def test_smoke_and_replay_missing_scope_file_exit_2(tmp_path: Path) -> None:
     assert replay.exit_code == 2
     assert "Traceback" not in smoke.output
     assert "Traceback" not in replay.output
+
+
+def test_validate_config_utf16_file_exits_2_without_traceback(tmp_path: Path) -> None:
+    path = tmp_path / "agent-scope.yaml"
+    path.write_text(VALID_CONFIG, encoding="utf-16")
+
+    result = _validate(path)
+
+    assert result.exit_code == 2
+    assert "não está em UTF-8" in result.output
+    assert str(path) in result.output
+    assert "Traceback" not in result.output
+
+
+def test_validate_config_windows1252_file_exits_2_without_traceback(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "agent-scope.yaml"
+    path.write_text("# configuração\n" + VALID_CONFIG, encoding="cp1252")
+
+    result = _validate(path)
+
+    assert result.exit_code == 2
+    assert "não está em UTF-8" in result.output
+    assert "Traceback" not in result.output
+
+
+def test_validate_config_utf8_accented_file_exits_0(tmp_path: Path) -> None:
+    path = tmp_path / "agent-scope.yaml"
+    path.write_text("# configuração\n" + VALID_CONFIG, encoding="utf-8")
+
+    result = _validate(path)
+
+    assert result.exit_code == 0
+    assert "Configuração válida: 1 agente(s)" in result.output

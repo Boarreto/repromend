@@ -77,7 +77,8 @@ def init(output: Path | None = None) -> None:
 def _load_scope_config_or_exit(path: Path) -> ScopeFileConfig:
     """Carrega o agent-scope.yaml ou sai com código 2 e uma mensagem clara.
 
-    Sem traceback: arquivo ausente/ilegível, YAML quebrado e campo errado
+    Sem traceback: arquivo ausente/ilegível, não UTF-8, YAML quebrado e
+    campo errado
     são erros de quem configurou, não do programa.
     """
     try:
@@ -88,6 +89,12 @@ def _load_scope_config_or_exit(path: Path) -> ScopeFileConfig:
         typer.echo(
             f"Não foi possível ler o arquivo de configuração {path}: "
             f"{exc.strerror or exc}",
+            err=True,
+        )
+    except UnicodeDecodeError:
+        typer.echo(
+            f"O arquivo de configuração não está em UTF-8: {path}. "
+            "Salve-o como UTF-8 e tente de novo.",
             err=True,
         )
     except yaml.YAMLError as exc:
