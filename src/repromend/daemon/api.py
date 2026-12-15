@@ -543,7 +543,7 @@ def api_incident_diff(event_id: str) -> dict[str, Any]:
             detail="O commit do incidente não está no repositório desta aplicação",
         ) from exc
     except (OSError, subprocess.SubprocessError) as exc:
-        logger.warning("Diff do incidente %s falhou: %s", event_id, type(exc).__name__)
+        logger.warning("O Git falhou ao montar o diff: %s", type(exc).__name__)
         raise HTTPException(status_code=500, detail="O Git não conseguiu montar o diff") from exc
 
 
