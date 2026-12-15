@@ -11,6 +11,7 @@ from typing import Annotated
 import typer
 import uvicorn
 import yaml
+from pydantic import ValidationError
 
 from repromend.daemon import alerts
 from repromend.daemon.auth import TOKEN_ENV, configured_token, is_loopback_host, token_problem
@@ -24,7 +25,7 @@ from repromend.daemon.storage import EventStore, load_event_file
 from repromend.daemon.triage import triage_event
 from repromend.daemon.vcs.github_pr import GitHubPRCreator
 from repromend.daemon.vcs.pr_commenter import CommentResult, post_report
-from repromend.schemas.config import DEFAULT_LLM_MODEL, load_scope_config
+from repromend.schemas.config import DEFAULT_LLM_MODEL, ScopeFileConfig, load_scope_config
 from repromend.schemas.proactive import ProactiveReport
 
 app = typer.Typer(help="ReproMend CLI — guardião autônomo de debug por módulo.")
@@ -73,10 +74,40 @@ def init(output: Path | None = None) -> None:
     typer.echo(f"Criado {target} com sucesso.")
 
 
+def _load_scope_config_or_exit(path: Path) -> ScopeFileConfig:
+    """Carrega o agent-scope.yaml ou sai com código 2 e uma mensagem clara.
+
+    Sem traceback: arquivo ausente/ilegível, YAML quebrado e campo errado
+    são erros de quem configurou, não do programa.
+    """
+    try:
+        return load_scope_config(path)
+    except FileNotFoundError:
+        typer.echo(f"Arquivo de configuração não encontrado: {path}", err=True)
+    except OSError as exc:
+        typer.echo(
+            f"Não foi possível ler o arquivo de configuração {path}: "
+            f"{exc.strerror or exc}",
+            err=True,
+        )
+    except yaml.YAMLError as exc:
+        problem = getattr(exc, "problem", None) or str(exc)
+        mark = getattr(exc, "problem_mark", None)
+        where = f" (linha {mark.line + 1}, coluna {mark.column + 1})" if mark else ""
+        typer.echo(f"YAML inválido em {path}: {problem}{where}", err=True)
+    except ValidationError as exc:
+        typer.echo(f"Configuração inválida em {path}:", err=True)
+        for error in exc.errors():
+            field = ".".join(str(part) for part in error["loc"]) or "(raiz)"
+            message = "campo obrigatório" if error["type"] == "missing" else error["msg"]
+            typer.echo(f"  {field}: {message}", err=True)
+    raise typer.Exit(code=2) from None
+
+
 @app.command("validate-config")
 def validate_config(path: Path | None = None) -> None:
     """Valida a sintaxe e os contratos do agent-scope.yaml."""
-    cfg = load_scope_config(path or Path("agent-scope.yaml"))
+    cfg = _load_scope_config_or_exit(path or Path("agent-scope.yaml"))
     typer.echo(f"Configuração válida: {len(cfg.agents)} agente(s) configurado(s).")
 
 
@@ -123,7 +154,7 @@ def smoke(
     """Executa smoke test na sandbox Docker + Postgres tmpfs sem chamar LLM."""
     resolved_repo = repo_path.resolve()
     cfg_path = scope_file or (resolved_repo / "agent-scope.yaml")
-    config = load_scope_config(cfg_path)
+    config = _load_scope_config_or_exit(cfg_path)
 
     agent = (
         next((a for a in config.agents if a.name == agent_name), None)
@@ -182,7 +213,7 @@ def replay(
     resolved_state = state_dir or Path(os.getenv("REPROMEND_STATE_DIR", ".repromend"))
     resolved_model: str = model or os.getenv("LLM_MODEL") or DEFAULT_LLM_MODEL
     cfg_path = scope_file or (resolved_repo / "agent-scope.yaml")
-    config = load_scope_config(cfg_path)
+    config = _load_scope_config_or_exit(cfg_path)
 
     store = EventStore(resolved_state)
     # Arquivo que existe é lido como arquivo; qualquer outra coisa é um event_id.

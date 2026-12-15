@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Vitor Alberto Boarreto
+# Provided "AS IS", without warranty of any kind. See LICENSE.
+"""Testes da CLI `repromend validate-config` (erros sem traceback)."""
+
+from pathlib import Path
+
+from typer.testing import CliRunner
+
+from repromend.daemon import cli
+
+VALID_CONFIG = (
+    "version: 1\n"
+    "agents:\n"
+    "  - name: estoque\n"
+    "    owner_paths: ['app/estoque/**']\n"
+    "    test_commands: {unit: 'pytest'}\n"
+)
+
+
+def _validate(path: Path):
+    return CliRunner().invoke(cli.app, ["validate-config", "--path", str(path)])
+
+
+def test_validate_config_missing_file_exits_2_without_traceback(tmp_path: Path) -> None:
+    result = _validate(tmp_path / "does-not-exist.yaml")
+
+    assert result.exit_code == 2
+    assert "não encontrado" in result.output
+    assert "Traceback" not in result.output
+
+
+def test_validate_config_broken_yaml_exits_2_without_traceback(tmp_path: Path) -> None:
+    path = tmp_path / "agent-scope.yaml"
+    path.write_text("agents: [\n", encoding="utf-8")
+
+    result = _validate(path)
+
+    assert result.exit_code == 2
+    assert "YAML inválido" in result.output
+    assert "Traceback" not in result.output
+
+
+def test_validate_config_missing_field_names_the_field(tmp_path: Path) -> None:
+    path = tmp_path / "agent-scope.yaml"
+    path.write_text(
+        "version: 1\n"
+        "agents:\n"
+        "  - name: estoque\n"
+        "    test_commands: {unit: 'pytest'}\n",
+        encoding="utf-8",
+    )
+
+    result = _validate(path)
+
+    assert result.exit_code == 2
+    assert "agents.0.owner_paths: campo obrigatório" in result.output
+    assert "Traceback" not in result.output
+
+
+def test_validate_config_valid_config_exits_0(tmp_path: Path) -> None:
+    path = tmp_path / "agent-scope.yaml"
+    path.write_text(VALID_CONFIG, encoding="utf-8")
+
+    result = _validate(path)
+
+    assert result.exit_code == 0
+    assert "Configuração válida: 1 agente(s)" in result.output
+
+
+def test_smoke_and_replay_missing_scope_file_exit_2(tmp_path: Path) -> None:
+    missing = tmp_path / "does-not-exist.yaml"
+    runner = CliRunner()
+
+    smoke = runner.invoke(cli.app, ["smoke", str(tmp_path), "--scope-file", str(missing)])
+    replay = runner.invoke(
+        cli.app, ["replay", "evento-1", "--repo-path", str(tmp_path), "--scope-file", str(missing)]
+    )
+
+    assert smoke.exit_code == 2
+    assert replay.exit_code == 2
+    assert "Traceback" not in smoke.output
+    assert "Traceback" not in replay.output
