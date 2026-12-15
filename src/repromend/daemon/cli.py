@@ -78,9 +78,8 @@ def init(output: Path | None = None) -> None:
 def _load_scope_config_or_exit(path: Path) -> ScopeFileConfig:
     """Carrega o agent-scope.yaml ou sai com código 2 e uma mensagem clara.
 
-    Sem traceback: arquivo ausente/ilegível, não UTF-8, YAML quebrado e
-    campo errado
-    são erros de quem configurou, não do programa.
+    Sem traceback: arquivo ausente, ilegível ou fora de UTF-8, YAML quebrado e
+    campo errado são erros de quem configurou, não do programa.
     """
     try:
         return load_scope_config(path)
