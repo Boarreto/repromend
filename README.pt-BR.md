@@ -184,13 +184,11 @@ Cada chamada ao modelo tem um limite de 300 s (`REPROMEND_LLM_TIMEOUT_SECONDS`).
 Num terminal com o `.venv` do ReproMend ativo e o Docker rodando:
 
 ```powershell
-$env:REPROMEND_REPO_PATH = "C:\caminho\do\seu-app"
-$env:REPROMEND_STATE_DIR = "$HOME\.repromend\seu-app"
-repromend serve      # 127.0.0.1:8787, painel em http://127.0.0.1:8787/ui
+repromend serve --repo "C:\caminho\do\seu-app"   # painel em http://127.0.0.1:8787/ui
 ```
 
-- `REPROMEND_REPO_PATH` é o repositório da aplicação. Defina sempre: o padrão, `/workspace/repo`, é o caminho de dentro de um container. O daemon lê o `agent-scope.yaml` da raiz dele (outro arquivo: `REPROMEND_SCOPE_FILE`).
-- `REPROMEND_STATE_DIR` é onde ficam incidentes, rascunhos de PR, memória dos agentes e o que você salva no painel. Sem ela, é a pasta `.repromend` dentro da pasta em que você rodou o comando. Use sempre a mesma: o `repromend replay` lê dela, e é por ela que o daemon retoma incidentes depois de reiniciar. Como guarda as chaves salvas no painel, o ReproMend cria um `.gitignore` dentro dela e avisa se o Git ainda levaria o `settings.json`.
+- `--repo` é a raiz do repositório da aplicação. Da próxima vez, `repromend serve` sozinho usa a mesma. Sem `--repo`, ele olha `REPROMEND_REPO_PATH`, depois a pasta atual, se ela tiver um `agent-scope.yaml`, e por fim a última aplicação que atendeu. O `agent-scope.yaml` é lido da raiz (outro arquivo: `REPROMEND_SCOPE_FILE`).
+- `--state-dir` (ou `REPROMEND_STATE_DIR`) é onde ficam incidentes, rascunhos de PR, memória dos agentes e o que você salva no painel. O padrão é `.repromend` dentro da aplicação, e cada aplicação tem a sua. Se você só define `REPROMEND_REPO_PATH`, é `.repromend` na pasta atual. O `repromend replay` acha a mesma pasta. Como guarda as chaves salvas no painel, o ReproMend cria um `.gitignore` dentro dela e avisa se o Git ainda levaria o `settings.json`.
 - `repromend serve --port 9000` troca a porta. Aí a aplicação precisa de `REPROMEND_DAEMON_URL` apontando para ela (passo 6).
 
 Para conferir que o daemon está no ar: `Invoke-RestMethod http://127.0.0.1:8787/health` responde `status: ok`.
@@ -311,7 +309,7 @@ repromend replay <event_id>     # reexecuta um incidente salvo, ou passe o camin
 repromend audit-pr --base main --head HEAD   # audita proativamente as mudanças de um PR por módulo antes do merge
 ```
 
-O `replay` roda o ciclo no próprio terminal, sem o daemon. Ele usa `REPROMEND_REPO_PATH` e `REPROMEND_STATE_DIR` (ou `--repo-path` e `--state-dir`), lê o `agent-scope.yaml` da raiz do repositório (outro: `--scope-file`) e só conhece as variáveis de ambiente: modelo (`LLM_MODEL` ou `--model`), chave do provedor e `GITHUB_*`. O que foi salvo no painel não vale para ele. Por padrão, o resultado vira rascunho; `--open-pr` abre o PR. Ele respeita a triagem; `--skip-triage` roda o ciclo mesmo numa falha externa.
+O `replay` roda o ciclo no próprio terminal, sem o daemon. Ele usa a mesma aplicação e a mesma pasta de estado do `repromend serve` (outras: `--repo` e `--state-dir`), lê o `agent-scope.yaml` da raiz do repositório (outro: `--scope-file`) e só conhece as variáveis de ambiente: modelo (`LLM_MODEL` ou `--model`), chave do provedor e `GITHUB_*`. O que foi salvo no painel não vale para ele. Por padrão, o resultado vira rascunho; `--open-pr` abre o PR. Ele respeita a triagem; `--skip-triage` roda o ciclo mesmo numa falha externa.
 
 Rodar o mesmo incidente de novo com PR real não falha por "branch já existe": se o PR dele ainda está aberto e só mexe em arquivos que a correção nova também traz, ele recebe os commits novos. Senão (PR fechado, mergeado ou com outros arquivos), sai um PR novo numa branch com sufixo (`-2`, `-3`...), e o PR antigo que ainda estava aberto ganha um comentário apontando o novo.
 

@@ -23,9 +23,9 @@ def repo_problem(repo_path: Path, scope_file: Path) -> dict[str, str] | None:
         return {
             "message": f"A pasta do repositório não existe: {repo_path}",
             "action": (
-                "Pare o daemon, defina REPROMEND_REPO_PATH (a pasta da sua aplicação) e "
-                "REPROMEND_STATE_DIR (onde ficam os incidentes, o modelo e as chaves salvas) "
-                "no mesmo terminal e rode repromend serve de novo."
+                "Pare o daemon e rode repromend serve --repo com a pasta da sua aplicação. "
+                "Nas próximas vezes, repromend serve já usa a mesma. Em container, defina "
+                "REPROMEND_REPO_PATH."
             ),
         }
     if not (repo_path / ".git").exists():
@@ -33,7 +33,7 @@ def repo_problem(repo_path: Path, scope_file: Path) -> dict[str, str] | None:
             "message": f"A pasta não é a raiz de um repositório Git: {repo_path}",
             "action": (
                 "A sandbox clona o repositório para testar a correção. Aponte "
-                "REPROMEND_REPO_PATH para a raiz dele, ou rode git init e faça um commit."
+                "repromend serve --repo para a raiz dele, ou rode git init e faça um commit."
             ),
         }
     if not scope_file.is_file():

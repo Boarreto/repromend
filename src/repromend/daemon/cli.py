@@ -26,6 +26,7 @@ from repromend.daemon.storage import EventStore, load_event_file
 from repromend.daemon.triage import triage_event
 from repromend.daemon.vcs.github_pr import GitHubPRCreator
 from repromend.daemon.vcs.pr_commenter import CommentResult, post_report
+from repromend.daemon.workspace import REPO_ENV, STATE_ENV, remember, resolve_workspace
 from repromend.schemas.config import DEFAULT_LLM_MODEL, ScopeFileConfig, load_scope_config
 from repromend.schemas.proactive import ProactiveReport
 
@@ -119,8 +120,25 @@ def validate_config(path: Path | None = None) -> None:
 
 
 @app.command()
-def serve(host: str = "127.0.0.1", port: int = 8787, reload: bool = False) -> None:
+def serve(
+    host: str = "127.0.0.1",
+    port: int = 8787,
+    reload: bool = False,
+    repo_path: Annotated[
+        Path | None,
+        typer.Option(
+            "--repo", "--repo-path", help="Pasta da aplicação. Sem ela, usa a da última vez"
+        ),
+    ] = None,
+    state_dir: Annotated[
+        Path | None,
+        typer.Option(help="Pasta de estado. Padrão: .repromend dentro da aplicação"),
+    ] = None,
+) -> None:
     """Inicia o daemon HTTP de ingestão de eventos e o painel (/ui)."""
+    if repo_path is not None and not repo_path.is_dir():
+        typer.echo(f"A pasta da aplicação não existe: {repo_path}", err=True)
+        raise typer.Exit(code=2)
     token = configured_token()
     problem = token_problem(token)
     if problem:
@@ -137,15 +155,23 @@ def serve(host: str = "127.0.0.1", port: int = 8787, reload: bool = False) -> No
     shown = "127.0.0.1" if host in ("0.0.0.0", "::") else host
     typer.echo(f"Painel: http://{shown}:{port}/ui (status ao vivo e aba Conexões)")
     # Só avisa: o painel também mostra o problema, e o arquivo pode ser criado com o daemon no ar.
-    repo = Path(os.getenv("REPROMEND_REPO_PATH", "/workspace/repo")).resolve()
+    workspace = resolve_workspace(repo_path, state_dir)
+    repo = workspace.repo
+    if repo.is_dir():
+        again = " (a da última vez; para trocar, use --repo)"
+        typer.echo(f"Aplicação: {repo}{again if workspace.source == 'última vez' else ''}")
+        remember(workspace)
+    typer.echo(f"Estado: {workspace.state_dir}")
     missing = repo_problem(
         repo, Path(os.getenv("REPROMEND_SCOPE_FILE", str(repo / "agent-scope.yaml")))
     )
-    state_dir = Path(os.getenv("REPROMEND_STATE_DIR", ".repromend"))
-    protect_state_dir(state_dir)
-    for warning in (state_problem(state_dir), missing):
+    protect_state_dir(workspace.state_dir)
+    for warning in (state_problem(workspace.state_dir), missing):
         if warning:
             typer.echo(f"Atenção: {warning['message']}\n{warning['action']}", err=True)
+    # O daemon lê as duas ao ser importado, aqui ou no processo que o --reload cria.
+    os.environ[REPO_ENV] = str(repo)
+    os.environ[STATE_ENV] = str(workspace.state_dir)
     uvicorn.run("repromend.daemon.api:app", host=host, port=port, reload=reload)
 
 
@@ -199,7 +225,10 @@ def replay(
         str, typer.Argument(help="Caminho do JSON do evento ou event_id salvo")
     ],
     repo_path: Annotated[
-        Path | None, typer.Option(help="Caminho do repositório alvo")
+        Path | None,
+        typer.Option(
+            "--repo", "--repo-path", help="Pasta da aplicação. Sem ela, usa a da última vez"
+        ),
     ] = None,
     scope_file: Annotated[
         Path | None, typer.Option(help="Caminho para agent-scope.yaml")
@@ -219,8 +248,8 @@ def replay(
     ] = False,
 ) -> None:
     """Reexecuta localmente um ErrorEvent salvo para depurar prompts e correções."""
-    resolved_repo = (repo_path or Path(os.getenv("REPROMEND_REPO_PATH", "."))).resolve()
-    resolved_state = state_dir or Path(os.getenv("REPROMEND_STATE_DIR", ".repromend"))
+    workspace = resolve_workspace(repo_path, state_dir)
+    resolved_repo, resolved_state = workspace.repo, workspace.state_dir
     resolved_model: str = model or os.getenv("LLM_MODEL") or DEFAULT_LLM_MODEL
     cfg_path = scope_file or (resolved_repo / "agent-scope.yaml")
     config = _load_scope_config_or_exit(cfg_path)

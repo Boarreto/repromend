@@ -184,13 +184,11 @@ Each LLM call defaults to a 300 s timeout (`REPROMEND_LLM_TIMEOUT_SECONDS`). On 
 With ReproMend's `.venv` active and Docker running:
 
 ```powershell
-$env:REPROMEND_REPO_PATH = "C:\path\to\your-app"
-$env:REPROMEND_STATE_DIR = "$HOME\.repromend\your-app"
-repromend serve      # 127.0.0.1:8787, web panel at http://127.0.0.1:8787/ui
+repromend serve --repo "C:\path\to\your-app"   # web panel at http://127.0.0.1:8787/ui
 ```
 
-- `REPROMEND_REPO_PATH`: path to your target application repository (always set this when running on the host; the default `/workspace/repo` is for container deployments). Override `agent-scope.yaml` location with `REPROMEND_SCOPE_FILE`.
-- `REPROMEND_STATE_DIR`: stores incidents, PR drafts, learned module memories, and panel settings (defaults to `.repromend` in the current working directory). Keep a consistent path so `repromend replay` and automatic crash recovery find your state. It holds the API keys saved in the panel, so ReproMend creates a `.gitignore` inside it and warns if Git would still pick up `settings.json`.
+- `--repo`: the root of your application's repository. Next time, plain `repromend serve` uses the same one. Without `--repo`, it looks at `REPROMEND_REPO_PATH`, then at the current folder if it has an `agent-scope.yaml`, then at the last application it served. Use `REPROMEND_SCOPE_FILE` for an `agent-scope.yaml` in another place.
+- `--state-dir` (or `REPROMEND_STATE_DIR`): stores incidents, PR drafts, learned module memories, and panel settings. Defaults to `.repromend` inside the application, and each application keeps its own. If you only set `REPROMEND_REPO_PATH`, it is `.repromend` in the current folder. `repromend replay` finds the same folder. It holds the API keys saved in the panel, so ReproMend creates a `.gitignore` inside it and warns if Git would still pick up `settings.json`.
 - `repromend serve --port 9000` changes the listening port (update `REPROMEND_DAEMON_URL` in Step 6 accordingly).
 
 Health check: `Invoke-RestMethod http://127.0.0.1:8787/health` returns `status: ok`.

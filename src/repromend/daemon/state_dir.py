@@ -31,6 +31,8 @@ _OWN_ENTRIES = {
     "proactive",
     "settings.json",
     "settings.tmp",
+    # A memória das aplicações (workspace.py), quando o estado é o ~/.repromend.
+    "apps.json",
 }
 
 

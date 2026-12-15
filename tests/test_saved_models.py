@@ -267,4 +267,4 @@ def test_serve_warns_on_the_terminal_and_still_starts(
     monkeypatch.setenv("REPROMEND_REPO_PATH", str(tmp_path / "nada"))
     result = CliRunner().invoke(cli.app, ["serve"])
     assert result.exit_code == 0 and len(started) == 1
-    assert "não existe" in result.output and "REPROMEND_STATE_DIR" in result.output
+    assert "não existe" in result.output and "repromend serve --repo" in result.output

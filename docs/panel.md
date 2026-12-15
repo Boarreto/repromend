@@ -8,12 +8,10 @@ Num terminal, na pasta do ReproMend, com o Docker rodando:
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-$env:REPROMEND_REPO_PATH = "C:\caminho\do\seu-app"
-$env:REPROMEND_STATE_DIR = "$HOME\.repromend\seu-app"
-repromend serve
+repromend serve --repo "C:\caminho\do\seu-app"
 ```
 
-O terminal mostra o endereço do painel, `http://127.0.0.1:8787/ui` (com `--port`, a porta muda). Se o daemon tem `REPROMEND_TOKEN`, o painel pede o token uma vez por aba.
+Da próxima vez, `repromend serve` sozinho abre a mesma aplicação. O terminal mostra o endereço do painel, `http://127.0.0.1:8787/ui` (com `--port`, a porta muda). Se o daemon tem `REPROMEND_TOKEN`, o painel pede o token uma vez por aba.
 
 A tela atual fica no endereço (`#incidents/<id>`, `#connections/github`): recarregar a página ou usar o botão voltar mantém você onde estava.
 
@@ -31,7 +29,7 @@ Em **Conexões > Modelos (LLM)** você salva vários modelos, cada um com a sua 
 
 ### O painel abriu vazio
 
-Se o modelo, as chaves e os incidentes sumiram, o daemon provavelmente subiu sem `REPROMEND_REPO_PATH` e `REPROMEND_STATE_DIR` e está olhando para outra pasta. O painel e o terminal mostram um aviso quando a pasta da aplicação não existe, não é um repositório Git ou não tem um `agent-scope.yaml` válido.
+Se o modelo, as chaves e os incidentes sumiram, o daemon provavelmente está olhando para outra aplicação ou outra pasta de estado. O terminal mostra as duas ao subir; troque com `repromend serve --repo` e `--state-dir`. O painel e o terminal mostram um aviso quando a pasta da aplicação não existe, não é um repositório Git ou não tem um `agent-scope.yaml` válido.
 
 O `repromend replay` e o `repromend alert-test` não leem o `settings.json`: rodam só com as variáveis de ambiente.
 
