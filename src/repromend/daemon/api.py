@@ -31,6 +31,7 @@ from repromend.daemon.auth import (
     token_problem,
 )
 from repromend.daemon.cooldown import CooldownStore
+from repromend.daemon.git_repo import validate_git_ref
 from repromend.daemon.ingest import (
     MalformedPayloadError,
     SentryAdapter,
@@ -41,7 +42,7 @@ from repromend.daemon.orchestrator.manual_llm import is_manual_model
 from repromend.daemon.patch_diff import patch_diff
 from repromend.daemon.preflight import SCOPE_ERRORS, repo_problem
 from repromend.daemon.proactive import auditor as proactive_auditor
-from repromend.daemon.proactive.diff import collect_changesets, validate_git_ref
+from repromend.daemon.proactive.diff import collect_changesets
 from repromend.daemon.sandbox.runner import SANDBOX_LABEL, SandboxRunner, remove_orphans
 from repromend.daemon.scope.ast_mapper import build_scope_context, match_agent_for_file
 from repromend.daemon.settings import FIELDS as SETTINGS_FIELDS
@@ -279,7 +280,9 @@ def _heal(event: ErrorEvent, progress: Any) -> None:
         # O agent-scope.yaml mudou entre a chegada e o processamento.
         raise RuntimeError(f"Nenhum agente cuida mais de {event.culprit_file}")
 
-    context = build_scope_context(REPO_PATH, agent, event.culprit_file, STATE_DIR)
+    context = build_scope_context(
+        REPO_PATH, agent, event.culprit_file, STATE_DIR, commit_sha=event.commit_sha
+    )
     progress(
         "context_built",
         {

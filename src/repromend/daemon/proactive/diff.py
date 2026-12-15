@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 from typing import Literal
 
+from repromend.daemon.git_repo import GIT_TIMEOUT_SECONDS, resolve_commit
 from repromend.daemon.scope.ast_mapper import (
     is_safe_repo_path,
     match_agent_for_file,
@@ -18,11 +19,7 @@ from repromend.schemas.proactive import ChangedFile, PRChangeSet
 
 MAX_PATCH_CHARS = 20_000
 PATCH_TRUNCATED_NOTICE = "\n... [patch truncado em 20000 caracteres]"
-GIT_TIMEOUT_SECONDS = 60
 
-# Ref ou SHA do git aceita na linha de comando: começa por alfanumérico (nunca "-"),
-# sem espaços, sem ".." (para não alterar o intervalo base...head) e com tamanho limitado.
-_GIT_REF = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/~^-]{0,199}")
 _HUNK_HEADER = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 _OCTAL_ESCAPE = re.compile(r"\\([0-7]{3}|[abfnrtv\\\"])")
 _SIMPLE_ESCAPES = {
@@ -36,32 +33,6 @@ _SIMPLE_ESCAPES = {
     "\\": b"\\",
     '"': b'"',
 }
-
-
-def validate_git_ref(ref: str, label: str = "ref") -> str:
-    """Garante que uma ref ou SHA não seja interpretada como opção ou intervalo pelo git."""
-    if not isinstance(ref, str) or not ref or ref.startswith("-"):
-        raise ValueError(f"{label} inválido: {ref!r}")
-    if ".." in ref or not _GIT_REF.fullmatch(ref):
-        raise ValueError(f"{label} inválido: {ref!r}")
-    return ref
-
-
-def resolve_commit(repo_root: Path, ref: str, label: str) -> str:
-    validate_git_ref(ref, label)
-    result = subprocess.run(
-        ["git", "-C", str(repo_root), "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=GIT_TIMEOUT_SECONDS,
-        check=False,
-    )
-    if result.returncode != 0:
-        detail = result.stderr.strip() or f"referência não encontrada: {ref}"
-        raise ValueError(f"Não foi possível resolver {label} ({ref!r}): {detail}")
-    return result.stdout.strip()
 
 
 def _unquote_git_path(raw: str) -> str:

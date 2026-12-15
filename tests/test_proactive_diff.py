@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
+from repromend.daemon.git_repo import validate_git_ref
 from repromend.daemon.proactive.diff import (
     MAX_PATCH_CHARS,
     collect_changesets,
     parse_unified_diff,
-    validate_git_ref,
 )
 from repromend.schemas.config import AgentScopeConfig, ScopeFileConfig, TestCommandsConfig
 from repromend.schemas.proactive import ProactiveConfig

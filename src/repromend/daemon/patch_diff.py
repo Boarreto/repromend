@@ -7,26 +7,14 @@ O resultado do ciclo guarda o conteúdo inteiro de cada arquivo. Aqui saem só a
 mudaram, com o número de cada lado e um pouco de contexto.
 """
 
-import subprocess
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
 
-from repromend.daemon.proactive.diff import GIT_TIMEOUT_SECONDS, resolve_commit
+from repromend.daemon.git_repo import read_file, resolve_commit
 from repromend.daemon.scope.ast_mapper import is_safe_repo_path, normalize_repo_path
 
 CONTEXT_LINES = 3
-
-
-def _file_at(repo_path: Path, commit: str, path: str) -> str | None:
-    """Conteúdo de `path` em `commit`, ou None quando o arquivo não existia."""
-    done = subprocess.run(
-        ["git", "-C", str(repo_path), "show", f"{commit}:{path}"],
-        capture_output=True,
-        timeout=GIT_TIMEOUT_SECONDS,
-        check=False,
-    )
-    return done.stdout.decode("utf-8", errors="replace") if done.returncode == 0 else None
 
 
 def _lines(content: str) -> list[str]:
@@ -75,7 +63,7 @@ def patch_diff(
         if not is_safe_repo_path(raw_path):
             continue
         path = normalize_repo_path(raw_path)
-        before = _file_at(repo_path, commit, path)
+        before = read_file(repo_path, commit, path)
         hunks = diff_hunks(before or "", content)
         kinds = [line["type"] for hunk in hunks for line in hunk]
         files.append(

@@ -3,10 +3,12 @@
 # Provided "AS IS", without warranty of any kind. See LICENSE.
 
 import ast
+from collections.abc import Callable
 from dataclasses import dataclass
 from fnmatch import fnmatch
 from pathlib import Path
 
+from repromend.daemon.git_repo import list_files, read_file, resolve_commit
 from repromend.schemas.config import AgentScopeConfig, ScopeFileConfig
 
 
@@ -56,9 +58,8 @@ def match_agent_for_file(
     return None
 
 
-def extract_public_signatures(file_path: Path) -> str:
+def extract_public_signatures(source: str) -> str:
     """Extrai apenas assinaturas de classes/funções e imports para economizar tokens."""
-    source = file_path.read_text(encoding="utf-8", errors="replace")
     try:
         tree = ast.parse(source)
     except SyntaxError:
@@ -116,44 +117,84 @@ def _python_files_matching(repo_root: Path, pattern: str) -> list[Path]:
     return sorted(matches)
 
 
+def _worktree_reader(repo_root: Path) -> Callable[[str], str | None]:
+    root = repo_root.resolve()
+
+    def read(path: str) -> str | None:
+        # resolve() segue links simbólicos: só se lê o que fica dentro do repositório.
+        target = (repo_root / path).resolve()
+        if not target.is_relative_to(root) or not target.is_file():
+            return None
+        return target.read_text(encoding="utf-8", errors="replace")
+
+    return read
+
+
+def _commit_reader(
+    repo_root: Path, commit: str, files: list[str]
+) -> Callable[[str], str | None]:
+    known = set(files)
+
+    def read(path: str) -> str | None:
+        content = read_file(repo_root, commit, path) if path in known else None
+        return None if content is None else content.replace("\r\n", "\n")
+
+    return read
+
+
 def build_scope_context(
     repo_root: Path,
     agent: AgentScopeConfig,
     culprit_file: str,
     state_dir: Path,
     max_scope_files: int = 8,
+    commit_sha: str | None = None,
 ) -> ScopeContextBundle:
     """Monta o contexto do agente. A memória vem de `state_dir/memory/<agente>.md`, fora do
-    repositório alvo (que pode estar montado somente leitura)."""
-    # O caminho vem do evento: só se lê o que fica dentro do repositório (inclusive depois
-    # de seguir links simbólicos).
-    culprit_path = (repo_root / culprit_file).resolve()
-    inside = is_safe_repo_path(culprit_file) and culprit_path.is_relative_to(repo_root.resolve())
-    culprit_code = (
-        culprit_path.read_text(encoding="utf-8", errors="replace")
-        if inside and culprit_path.is_file()
-        else ""
-    )
+    repositório alvo (que pode estar montado somente leitura).
+
+    Com `commit_sha`, o código sai desse commit, o mesmo que a sandbox usa. Lendo a pasta de
+    trabalho, que já pode ter andado, o modelo não vê o bug, e o patch (que traz o arquivo
+    inteiro) leva mudanças alheias para o commit antigo. Levanta ValueError quando o commit
+    não está no repositório.
+    """
+    if commit_sha is None:
+        read = _worktree_reader(repo_root)
+
+        def matching(pattern: str) -> list[str]:
+            found = _python_files_matching(repo_root, pattern)
+            return [path.relative_to(repo_root).as_posix() for path in found]
+    else:
+        commit = resolve_commit(repo_root, commit_sha, "commit do incidente")
+        files = list_files(repo_root, commit)
+        read = _commit_reader(repo_root, commit, files)
+
+        def matching(pattern: str) -> list[str]:
+            wanted = normalize_repo_path(pattern)
+            return sorted(f for f in files if f.endswith(".py") and fnmatch(f, wanted))
+
+    # O caminho vem do evento: só se lê o que fica dentro do repositório.
+    culprit_rel = normalize_repo_path(culprit_file)
+    culprit_code = (read(culprit_rel) or "") if is_safe_repo_path(culprit_file) else ""
 
     scope_files: dict[str, str] = {}
     # O arquivo culpado entra sempre e primeiro: sem ele o LLM não vê o código que quebrou
     # (antes, num módulo com mais de `max_scope_files` arquivos, a ordem alfabética o deixava
     # de fora).
-    culprit_rel = normalize_repo_path(culprit_file)
     if culprit_code and any(fnmatch(culprit_rel, pattern) for pattern in agent.owner_paths):
         scope_files[culprit_rel] = culprit_code
     for pattern in agent.owner_paths:
-        for path in _python_files_matching(repo_root, pattern):
+        for path in matching(pattern):
             if len(scope_files) >= max_scope_files:
                 break
-            rel = path.relative_to(repo_root).as_posix()
-            scope_files.setdefault(rel, path.read_text(encoding="utf-8", errors="replace"))
+            if path not in scope_files and (content := read(path)) is not None:
+                scope_files[path] = content
 
     read_only_signatures: dict[str, str] = {}
     for rel_path in agent.read_only_context:
-        target = repo_root / rel_path
-        if target.is_file():
-            read_only_signatures[rel_path] = extract_public_signatures(target)
+        source = read(normalize_repo_path(rel_path))
+        if source is not None:
+            read_only_signatures[rel_path] = extract_public_signatures(source)
 
     memory_file = memory_file_for(state_dir, agent.name)
     module_memory = (

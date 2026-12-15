@@ -277,7 +277,13 @@ def replay(
         f"Replay do incidente {event.event_id} no agente '{agent.name}' "
         f"(modelo={resolved_model})..."
     )
-    context = build_scope_context(resolved_repo, agent, event.culprit_file, resolved_state)
+    try:
+        context = build_scope_context(
+            resolved_repo, agent, event.culprit_file, resolved_state, commit_sha=event.commit_sha
+        )
+    except ValueError as exc:
+        typer.echo(f"Erro: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
     runner = SandboxRunner(resolved_repo)
     orchestrator = HealingOrchestrator(
         model=resolved_model,
