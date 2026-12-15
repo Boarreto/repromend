@@ -32,6 +32,19 @@ def _use_transport(monkeypatch: pytest.MonkeyPatch, handler: Any) -> None:
     monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: real_client(transport=transport, **kw))
 
 
+@pytest.mark.parametrize(
+    ("given", "used"),
+    [
+        ("http://127.0.0.1:8787", "http://127.0.0.1:8787/events"),
+        ("http://127.0.0.1:8787/", "http://127.0.0.1:8787/events"),
+        ("http://127.0.0.1:8787/events", "http://127.0.0.1:8787/events"),
+        ("https://proxy.exemplo.test/repromend/events", "https://proxy.exemplo.test/repromend/events"),
+    ],
+)
+def test_daemon_url_without_the_path_is_completed(given: str, used: str) -> None:
+    assert ReproMendMiddleware(_app, daemon_url=given).daemon_url == used
+
+
 def test_default_daemon_url_is_ipv4_loopback(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("REPROMEND_DAEMON_URL", raising=False)
     assert ReproMendMiddleware(_app).daemon_url == "http://127.0.0.1:8787/events"

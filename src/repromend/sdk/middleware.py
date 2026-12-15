@@ -11,7 +11,7 @@ import uuid
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qsl
+from urllib.parse import parse_qsl, urlsplit
 
 import httpx
 
@@ -38,6 +38,18 @@ DEFAULT_DAEMON_URL = "http://127.0.0.1:8787/events"
 SEND_TIMEOUT = 2.0
 MAX_CAUSES = 5
 MAX_CAUSE_MESSAGE = 1000
+
+
+def _events_url(url: str) -> str:
+    """Completa o endereço do daemon dado sem caminho (`http://127.0.0.1:8787`).
+
+    Sem isso, o daemon recusa todos os eventos e o único sinal é uma linha no log. Um caminho
+    próprio (proxy reverso) fica como está.
+    """
+    parts = urlsplit(url)
+    if parts.path in ("", "/") and not parts.query:
+        return f"{url.rstrip('/')}/events"
+    return url
 
 
 def _safe_attr(obj: Any, name: str) -> Any:
@@ -99,7 +111,7 @@ class ReproMendMiddleware:
         token: str | None = None,
     ) -> None:
         self.app = app
-        self.daemon_url: str = (
+        self.daemon_url = _events_url(
             daemon_url or os.getenv("REPROMEND_DAEMON_URL") or DEFAULT_DAEMON_URL
         )
         self.app_root = Path(app_root or os.getcwd()).resolve()
