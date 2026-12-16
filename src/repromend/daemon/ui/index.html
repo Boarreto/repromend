@@ -634,6 +634,23 @@
       background: var(--sel);
     }
 
+    /* O item da lista é um <button> (teclado e leitor de tela): tira o visual
+       padrão do botão para manter o mesmo desenho do antigo <div>. */
+    button.item {
+      display: block;
+      width: calc(100% - 16px);
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      appearance: none;
+    }
+
+    button.item:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
     .item .exc {
       font-weight: 600;
     }
@@ -3327,8 +3344,16 @@
         if (!selected || !incidents.some((inc) => inc.event_id === selected)) {
           selected = incidents[0].event_id;
         }
-        list.replaceChildren(...incidents.map((inc) => el("div", {
+        // A lista é refeita a cada 2 s: guarda qual incidente estava com o foco
+        // do teclado para devolver o foco a ele depois da troca dos itens.
+        const focusedId = list.contains(document.activeElement)
+          ? document.activeElement.dataset.eventId
+          : null;
+        list.replaceChildren(...incidents.map((inc) => el("button", {
+          type: "button",
           class: `item${inc.event_id === selected ? " selected" : ""}`,
+          "data-event-id": inc.event_id,
+          "aria-current": inc.event_id === selected ? "true" : null,
           onclick: () => {
             if (selected !== inc.event_id) {
               selected = inc.event_id;
@@ -3343,6 +3368,11 @@
           el("div", { class: "where" }, `${inc.culprit_file}:${inc.culprit_function}`),
           el("div", { class: "where" }, `${time(inc.timestamp)} · ${inc.agent || "sem agente"}`),
         )));
+        if (focusedId) {
+          const focused = [...list.children].find(
+            (item) => item.dataset.eventId === focusedId);
+          if (focused) focused.focus({ preventScroll: true });
+        }
       } catch (_) {
         live.classList.add("off");
         if (!listLoaded) {
