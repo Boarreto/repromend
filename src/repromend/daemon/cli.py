@@ -258,7 +258,16 @@ def replay(
     store = EventStore(resolved_state)
     # Arquivo que existe é lido como arquivo; qualquer outra coisa é um event_id.
     as_file = Path(event_file)
-    event = load_event_file(as_file) if as_file.is_file() else store.load_event(str(event_file))
+    try:
+        event = load_event_file(as_file) if as_file.is_file() else store.load_event(
+            str(event_file)
+        )
+    except FileNotFoundError:
+        typer.echo(f"Evento não encontrado: {event_file}", err=True)
+        raise typer.Exit(code=1) from None
+    except ValueError:
+        typer.echo(f"Evento inválido: {event_file}", err=True)
+        raise typer.Exit(code=1) from None
     agent = match_agent_for_file(event.culprit_file, config)
 
     diagnosis = None if skip_triage else triage_event(event, config)
