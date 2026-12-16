@@ -38,13 +38,19 @@ jobs:
         run: node scripts/check_panel.mjs
 
   tests:
-    name: Testes (Python ${{ matrix.python }})
-    runs-on: ubuntu-latest
+    name: Testes (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         python: ["3.11", "3.12", "3.13", "3.14"]
+        include:
+          - os: windows-latest
+            python: "3.12"
+          - os: macos-latest
+            python: "3.12"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -55,7 +61,7 @@ jobs:
       - name: Pytest com cobertura
         run: pytest -q --cov=repromend --cov-report=term-missing:skip-covered --cov-report=xml
       - name: Relatório de cobertura
-        if: matrix.python == '3.12'
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
         uses: actions/upload-artifact@v7
         with:
           name: cobertura

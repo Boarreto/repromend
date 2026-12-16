@@ -77,8 +77,11 @@ def git_repo_with_pr(tmp_path: Path) -> tuple[Path, str, str]:
     (repo / "app" / "estoque" / "service.py").write_text(
         "def saldo(x):\n    return x\n", encoding="utf-8"
     )
+    # Com CRLF, a similaridade deste par cai abaixo do limite padrão de 50% do Git.
     (repo / "app" / "estoque" / "antigo.py").write_text(
-        "def mover():\n    a = 1\n    b = 2\n    return a + b\n", encoding="utf-8"
+        "def mover():\n    a = 1\n    b = 2\n    return a + b\n",
+        encoding="utf-8",
+        newline="\n",
     )
     (repo / "app" / "estoque" / "remover.py").write_text("TEMP = True\n", encoding="utf-8")
     (repo / "app" / "pedidos" / "routes.py").write_text(
@@ -100,7 +103,9 @@ def git_repo_with_pr(tmp_path: Path) -> tuple[Path, str, str]:
     # Renomeado (estoque) com alteração para garantir detecção de rename + changed_lines
     (repo / "app" / "estoque" / "antigo.py").unlink()
     (repo / "app" / "estoque" / "renomeado.py").write_text(
-        "def mover():\n    a = 1\n    b = 2\n    c = 3\n    return a + b + c\n", encoding="utf-8"
+        "def mover():\n    a = 1\n    b = 2\n    c = 3\n    return a + b + c\n",
+        encoding="utf-8",
+        newline="\n",
     )
     # Removido (estoque)
     (repo / "app" / "estoque" / "remover.py").unlink()
