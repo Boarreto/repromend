@@ -1,19 +1,14 @@
-## What changes
+## Summary
 
-<!-- One or two sentences: what this PR does and why. If it closes an issue, write "Closes #123". -->
+<!-- Explain what this PR changes and why. Link any related issue: Closes #... -->
 
-## How I tested it
+## Checklist
 
-<!-- The commands you ran and what you saw. For panel changes, a screenshot helps a lot. -->
-
-- [ ] `ruff check .` and `mypy src` with no errors
-- [ ] `pytest -q` passing, with a new test for what changed
-- [ ] Panel change: I opened `/ui` and checked it in the dark and light themes
-
-## Security
-
-ReproMend runs code written by a model and reads production errors. Check what applies:
-
-- [ ] Doesn't weaken the guardrails, the sandbox isolation (internal network, no privileges) or `auto_merge` being off by default
-- [ ] Nothing external (error payload, diff, model response) becomes an instruction or a command without going through the external-data markers
-- [ ] No key, token or personal data in code, tests or logs
+- [ ] No project-specific/ERP logic added to the core package (`agent-scope.yaml` / adapters only)
+- [ ] Security guardrails preserved (`_validate_guardrails`, `auto_merge=False`, `internal=True` sandbox)
+- [ ] New or updated tests cover the change
+- [ ] Local checks passed:
+  - [ ] `ruff check .`
+  - [ ] `mypy src`
+  - [ ] `pytest -q --cov=repromend`
+  - [ ] `node scripts/check_panel.mjs` *(if `src/repromend/daemon/ui/index.html` changed)*
