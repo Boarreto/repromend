@@ -30,6 +30,13 @@ def test_valid_config_still_loads():
     ("mutate", "unknown_key"),
     [
         (lambda data: data.update(agentz=[]), "agentz"),
+        (lambda data: data.update(sandbox={"imag": "python"}), "imag"),
+        (
+            lambda data: data.update(
+                sandbox={"postgres": {"imag": "postgres"}}
+            ),
+            "imag",
+        ),
         (lambda data: data["agents"][0].update(pathz=[]), "pathz"),
         (
             lambda data: data["agents"][0].update(
@@ -55,7 +62,7 @@ def test_valid_config_still_loads():
                     {
                         "name": "stripe",
                         "hosts": ["api.stripe.com"],
-                        "hots": ["api.stripe.com"],
+                        "action": "alert", "hots": ["api.stripe.com"],
                     }
                 ]
             ),
