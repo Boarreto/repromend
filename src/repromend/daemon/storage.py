@@ -16,6 +16,9 @@ from repromend.schemas.events import ErrorEvent
 # event_id vem de fora (POST /events) e vira nome de arquivo: só caracteres seguros.
 _SAFE_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _MAX_FILE_CHARS = 200_000
+MAX_MEMORY_NOTE_CHARS = 400
+MAX_MEMORY_NOTES = 200
+_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
 _DATE_ONLY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -292,6 +295,75 @@ class EventStore:
                 notes.append(line)
         return notes
 
+    def add_agent_memory(self, agent_name: str, note: str) -> list[str]:
+        """Acrescenta um invariante curto (uma linha) à memória do agente."""
+        cleaned = _CONTROL_CHARS.sub(" ", note)
+        flat = " ".join(cleaned.split())
+        if not flat:
+            raise ValueError("O invariante não pode ficar vazio.")
+        if len(flat) > MAX_MEMORY_NOTE_CHARS:
+            raise ValueError(f"Limite de {MAX_MEMORY_NOTE_CHARS} caracteres por invariante.")
+        self.memory_dir.mkdir(parents=True, exist_ok=True)
+        path = _inside(self.memory_dir, f"{agent_name}.md")
+        existing = self.read_agent_memory(agent_name)
+        if len(existing) >= MAX_MEMORY_NOTES:
+            raise ValueError(
+                f"Limite de {MAX_MEMORY_NOTES} invariantes atingido; remova algum antes."
+            )
+        existing.append(flat)
+        self._write_memory_lines(path, existing)
+        return existing
+
+    def delete_agent_memory(self, agent_name: str, index: int) -> list[str]:
+        """Remove o invariante na posição `index` da memória do agente."""
+        self.memory_dir.mkdir(parents=True, exist_ok=True)
+        path = _inside(self.memory_dir, f"{agent_name}.md")
+        existing = self.read_agent_memory(agent_name)
+        if index < 0 or index >= len(existing):
+            raise IndexError("Invariante não encontrado.")
+        existing.pop(index)
+        self._write_memory_lines(path, existing)
+        return existing
+
+    @staticmethod
+    def _write_memory_lines(path: Path, notes: list[str]) -> None:
+        tmp = path.with_suffix(".tmp")
+        text = "".join(f"- {item}\n" for item in notes)
+        tmp.write_text(text, encoding="utf-8", newline="\n")
+        os.replace(tmp, path)
+
+    def submit_manual_response(self, event_id: str, raw_json: str) -> str:
+        """Grava atomicamente a resposta JSON do pedido manual pendente de `event_id`.
+
+        Valida que o conteúdo é um objeto JSON válido antes de tocar no disco; o
+        `ManualLLMExchange` valida o schema Pydantic logo em seguida e segue o ciclo.
+        """
+        if len(raw_json) > _MAX_FILE_CHARS:
+            raise ValueError("Resposta JSON grande demais.")
+        try:
+            parsed = json.loads(raw_json)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"JSON inválido: {exc.msg} (linha {exc.lineno}).") from None
+        if not isinstance(parsed, dict):
+            raise ValueError("A resposta deve ser um objeto JSON ({...}).")
+
+        exchange_dir = self._path(self.llm_dir, event_id)
+        if not exchange_dir.is_dir():
+            raise LookupError("Este incidente não tem pedido manual aguardando resposta.")
+        pending = [
+            prompt.name.removesuffix(".prompt.md")
+            for prompt in sorted(exchange_dir.glob("*.prompt.md"))
+            if not (exchange_dir / (prompt.name[:-10] + ".response.json")).is_file()
+        ]
+        if not pending:
+            raise LookupError("Este incidente não está aguardando resposta manual.")
+        stem = pending[-1]
+        target = _inside(exchange_dir, f"{stem}.response.json")
+        tmp = _inside(exchange_dir, f"{stem}.response.tmp")
+        tmp.write_text(json.dumps(parsed, indent=2, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, target)
+        return stem
+
     def list_proactive_reports(self, limit: int = 20) -> list[dict[str, Any]]:
         """Relatórios de auditoria proativa de PRs salvos em `proactive/`, mais novos antes."""
         if not self.proactive_dir.is_dir():
@@ -309,6 +381,22 @@ class EventStore:
             updated = datetime.fromtimestamp(path.stat().st_mtime, tz=UTC).isoformat()
             reports.append({"id": path.stem, "updated_at": updated, **data})
         return reports
+
+    def proactive_report_detail(self, report_id: str) -> dict[str, Any] | None:
+        """Lê um relatório proativo específico por id seguro (sem traversal)."""
+        if not self.proactive_dir.is_dir() or not is_safe_event_id(report_id):
+            return None
+        try:
+            path = _inside(self.proactive_dir, f"{report_id}.json")
+        except ValueError:
+            return None
+        if not path.is_file():
+            return None
+        data = self._read_json(path)
+        if data is None:
+            return None
+        updated = datetime.fromtimestamp(path.stat().st_mtime, tz=UTC).isoformat()
+        return {"id": report_id, "updated_at": updated, **data}
 
     def is_running(self, event_id: str) -> bool:
         """O incidente ainda está na fila ou no meio do ciclo (sem desfecho e sem erro)."""

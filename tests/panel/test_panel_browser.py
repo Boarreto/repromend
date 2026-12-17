@@ -441,6 +441,104 @@ def test_incident_search_and_date_filters_and_guardians_card(
     expect(panel_page.locator("#list .item")).to_have_count(14)
 
 
+def test_guardian_memory_crud_and_patch_button(
+    panel_page: Page,
+    panel_url: str,
+) -> None:
+    """Invariantes podem ser adicionados e removidos no Início; incidente corrigido expõe .patch."""
+    panel_page.goto(f"{panel_url}/ui")
+    card = panel_page.locator('#guardians .guardian-item[data-agent="estoque-guardian"]')
+    expect(card).to_be_visible()
+
+    card.locator("form.memory-form input").fill("Validar divisor antes da divisão.")
+    card.locator("form.memory-form button").click()
+    expect(card).to_contain_text("Validar divisor antes da divisão.")
+
+    card.locator(".memory-del").first.click()
+    expect(card).not_to_contain_text("Validar divisor antes da divisão.")
+
+    panel_page.goto(f"{panel_url}/ui#incidents/inc-fix-01")
+    expect(panel_page.get_by_role("button", name="Baixar .patch")).to_be_visible()
+
+
+def test_custom_calendar_and_scroll_preservation_across_refresh(
+    panel_page: Page,
+    panel_url: str,
+) -> None:
+    """Calendário próprio segue o tema e rolagem em #detail/<pre> não volta no refresh."""
+    panel_page.goto(f"{panel_url}/ui#incidents/inc-fix-01")
+    expect(panel_page.locator("#filter-from")).to_have_attribute("type", "text")
+
+    panel_page.locator('.date-btn[data-cal-for="filter-from"]').click()
+    cal = panel_page.locator("#cal-popover")
+    expect(cal).to_be_visible()
+    expect(cal.locator(".cal-day")).to_have_count(42)
+    cal.get_by_role("button", name="Hoje").click()
+    expect(cal).to_be_hidden()
+    expect(panel_page.locator("#filter-from")).not_to_have_value("")
+
+    panel_page.locator("#filter-clear").click()
+    expect(panel_page.locator("#filter-from")).to_have_value("")
+
+    # Abre stack trace e verifica que rolar #detail não reseta após múltiplos refresh().
+    panel_page.locator("#detail summary", has_text="stack trace").click()
+    panel_page.evaluate(
+        "() => { const d = document.getElementById('detail'); d.scrollTop = 180; }"
+    )
+    before_scroll = panel_page.evaluate("() => document.getElementById('detail').scrollTop")
+    if before_scroll > 0:
+        panel_page.evaluate("async () => { await refresh(); await refresh(); }")
+        after_scroll = panel_page.evaluate("() => document.getElementById('detail').scrollTop")
+        assert after_scroll == before_scroll
+
+
+def test_live_flow_arrows_markers_and_security_card(
+    panel_page: Page,
+    panel_url: str,
+) -> None:
+    """Início exibe monitor ao vivo + verificações de segurança; Incidentes exibe setas de fluxo."""
+    panel_page.goto(f"{panel_url}/ui")
+    expect(panel_page.locator("#live-monitor")).to_be_visible()
+    expect(panel_page.locator("#live-monitor .live-pill")).to_have_count(1)
+    expect(panel_page.locator("#live-monitor")).to_contain_text("ValueError")
+
+    expect(panel_page.locator("#security")).to_be_visible()
+    expect(panel_page.locator("#security .sec-item").first).to_be_visible()
+
+    # Clicar no marcador ao vivo abre direto o incidente em andamento com setas e marcador AGORA.
+    panel_page.locator("#live-monitor .live-pill").first.click()
+    expect(panel_page.locator("#cycle-card .flow-arrow")).to_have_count(4)
+    # O incidente semeado está sem progresso há 17 min (o painel considera parado aos 3).
+    expect(panel_page.locator("#flow-live-status")).to_contain_text("Sem atualização em RED")
+    expect(panel_page.locator("#detail .timeline.connected .tl-now")).to_be_visible()
+
+
+def test_marker_legends_and_scope_simulator(
+    panel_page: Page,
+    panel_url: str,
+) -> None:
+    """Legendas de marcadores abrem no Ao Vivo, no Ciclo e no Calendário; simulador funciona."""
+    panel_page.goto(f"{panel_url}/ui")
+    panel_page.locator("#live-legend-btn").click()
+    expect(panel_page.locator("#live-marker-guide")).to_be_visible()
+    expect(panel_page.locator("#live-marker-guide")).to_contain_text("Correndo ok")
+
+    # Simulador de escopo & triagem (0 tokens)
+    panel_page.locator("#sim-toggle").click()
+    expect(panel_page.locator("#sim-box")).to_be_visible()
+    panel_page.locator("#sim-box").get_by_role("button", name="Testar bloqueio traversal").click()
+    expect(panel_page.locator("#sim-result")).to_contain_text("Bloqueado")
+
+    # Legenda de marcadores do Ciclo e do Calendário em Incidentes
+    panel_page.locator("#tab-incidents").click()
+    panel_page.locator("#cycle-legend-btn").click()
+    expect(panel_page.locator("#cycle-marker-guide")).to_be_visible()
+    expect(panel_page.locator("#cycle-marker-guide")).to_contain_text("Seta de direção")
+
+    panel_page.locator('.date-btn[data-cal-for="filter-from"]').click()
+    expect(panel_page.locator("#cal-popover .cal-legend")).to_contain_text("Com incidente")
+
+
 def test_incident_list_is_keyboard_accessible_and_keeps_focus(
     panel_page: Page, panel_url: str
 ) -> None:

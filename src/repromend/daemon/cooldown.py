@@ -6,6 +6,7 @@ import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 
 class CooldownStore:
@@ -82,3 +83,41 @@ class CooldownStore:
             (now.isoformat(), fingerprint),
         )
         return True
+
+    def list_entries(self, limit: int = 50) -> list[dict[str, Any]]:
+        """Fingerprints registrados no cooldown, do mais recente ao mais antigo."""
+        bounded = max(1, min(limit, 200))
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                "SELECT fingerprint, agent_name, last_triggered_at, occurrences "
+                "FROM incident_cooldowns ORDER BY last_triggered_at DESC LIMIT ?",
+                (bounded,),
+            ).fetchall()
+        return [
+            {
+                "fingerprint": row[0],
+                "agent_name": row[1],
+                "last_triggered_at": row[2],
+                "occurrences": row[3],
+            }
+            for row in rows
+        ]
+
+    def clear(self, fingerprint: str | None = None) -> int:
+        """Remove um fingerprint específico ou limpa todos os cooldowns registrados."""
+        with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                if fingerprint is not None:
+                    cur = conn.execute(
+                        "DELETE FROM incident_cooldowns WHERE fingerprint = ?",
+                        (fingerprint,),
+                    )
+                else:
+                    cur = conn.execute("DELETE FROM incident_cooldowns")
+                removed = cur.rowcount if cur.rowcount is not None and cur.rowcount >= 0 else 0
+            except BaseException:
+                conn.execute("ROLLBACK")
+                raise
+            conn.execute("COMMIT")
+            return removed

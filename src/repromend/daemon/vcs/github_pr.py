@@ -16,6 +16,7 @@ from repromend.daemon.orchestrator.untrusted import md_code, md_text
 from repromend.daemon.scope.ast_mapper import normalize_repo_path
 from repromend.schemas.config import AgentScopeConfig, SandboxConfig
 from repromend.schemas.events import ErrorEvent
+from repromend.sdk.sanitizer import find_secret_patterns
 
 
 class PRResult(BaseModel):
@@ -199,6 +200,20 @@ class GitHubPRCreator:
                 branch_name=branch_name,
                 message=f"PR ignorado: outcome.status='{outcome.status}' sem patches válidos.",
             )
+
+        extra_secrets = [self.token] if self.token else []
+        for patch_path, patch_body in outcome.patches.items():
+            leaked = find_secret_patterns(patch_body, extra_secrets)
+            if leaked:
+                return PRResult(
+                    created=False,
+                    dry_run=True,
+                    branch_name=branch_name,
+                    message=(
+                        f"PR bloqueado por segurança: possível segredo em {patch_path} "
+                        f"({', '.join(leaked)})."
+                    ),
+                )
 
         if self.dry_run or not self.token or not self.repo_full_name:
             draft_file = self._write_local_draft(event.event_id, branch_name, title, body, outcome)

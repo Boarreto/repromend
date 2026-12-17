@@ -16,6 +16,7 @@ traces. Por isso:
 import hmac
 import os
 from ipaddress import ip_address
+from urllib.parse import urlsplit
 
 from fastapi import HTTPException, Request
 
@@ -86,12 +87,33 @@ def require_access(request: Request) -> None:
 PANEL_HEADER = "x-repromend-panel"
 
 
+def _same_origin_as_host(origin: str, host_header: str) -> bool:
+    try:
+        parsed = urlsplit(origin.strip())
+    except ValueError:
+        return False
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return False
+    origin_host = parsed.hostname.lower()
+    req_host = _host_name(host_header).lower()
+    if origin_host == req_host:
+        return True
+    return is_loopback_host(origin_host) and is_loopback_host(req_host)
+
+
 def require_panel_request(request: Request) -> None:
     """Para as ações do painel que mudam algo (salvar chaves, testar conexões).
 
     Sem token, o daemon confia em quem vem da própria máquina, e o navegador também vem:
-    uma página de outro site poderia mandar um POST simples para 127.0.0.1. Um cabeçalho
-    próprio obriga o navegador a pedir permissão antes (CORS), e o daemon não concede.
+    uma página de outro site poderia mandar um POST simples para 127.0.0.1. Exigir o
+    cabeçalho próprio + rejeitar Origin estrangeiro e Sec-Fetch-Site cross-site fecha
+    CSRF mesmo atrás de proxies mal configurados.
     """
     if request.headers.get(PANEL_HEADER) != "1":
         raise HTTPException(status_code=403, detail="Use o painel do ReproMend para esta ação.")
+    fetch_site = (request.headers.get("sec-fetch-site") or "").strip().lower()
+    if fetch_site == "cross-site":
+        raise HTTPException(status_code=403, detail="Requisição cross-site recusada.")
+    origin = (request.headers.get("origin") or "").strip()
+    if origin and not _same_origin_as_host(origin, request.headers.get("host", "")):
+        raise HTTPException(status_code=403, detail="Origem não autorizada para esta ação.")

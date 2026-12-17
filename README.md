@@ -27,7 +27,7 @@ You choose the model provider and define what each agent can read or change in `
 
 ---
 
-## Project status — v0.3.1 pre-release
+## Status — v0.3.1, pre-release
 
 The healing cycle has been exercised on a pilot ERP incident and in the included demo. In the demo, ReproMend captured the exception, generated a regression test, validated the proposed fix in the sandbox, and produced a local pull request draft. API-backed model runs have also completed on a three-module test project.
 

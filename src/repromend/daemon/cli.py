@@ -29,6 +29,7 @@ from repromend.daemon.vcs.pr_commenter import CommentResult, post_report
 from repromend.daemon.workspace import REPO_ENV, STATE_ENV, remember, resolve_workspace
 from repromend.schemas.config import DEFAULT_LLM_MODEL, ScopeFileConfig, load_scope_config
 from repromend.schemas.proactive import ProactiveReport
+from repromend.sdk.sanitizer import scrub_secrets
 
 app = typer.Typer(help="ReproMend CLI — guardião autônomo de debug por módulo.")
 
@@ -427,7 +428,8 @@ def audit_pr(
             )
             raise typer.Exit(code=2) from None
         except Exception as exc:
-            typer.echo(f"Erro ao auditar agente '{agent.name}': {exc}", err=True)
+            safe_err = scrub_secrets(f"{type(exc).__name__}: {exc}")
+            typer.echo(f"Erro ao auditar agente '{agent.name}': {safe_err}", err=True)
             raise typer.Exit(code=2) from None
 
         reports.append(report)
@@ -445,8 +447,9 @@ def audit_pr(
         except Exception as exc:
             # Preserva o rascunho local se a publicação no GitHub falhar.
             delivery = post_report(report, dry_run=True, drafts_dir=drafts_dir)
+            safe_err = scrub_secrets(f"{type(exc).__name__}: {exc}")
             typer.echo(
-                f"Falha ao publicar comentário do agente '{agent.name}': {exc}",
+                f"Falha ao publicar comentário do agente '{agent.name}': {safe_err}",
                 err=True,
             )
             had_error = True

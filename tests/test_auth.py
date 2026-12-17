@@ -24,6 +24,10 @@ PROTECTED = [
     "/api/incidents/nope",
     "/api/agents",
     "/api/proactive",
+    "/api/proactive/nope",
+    "/api/cooldowns",
+    "/api/security",
+    "/api/incidents/nope/patch",
     "/incidents",
 ]
 

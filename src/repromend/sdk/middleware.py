@@ -22,6 +22,7 @@ from repromend.sdk.sanitizer import (
     is_app_frame,
     normalize_path,
     redact_body,
+    redact_secret_patterns,
     redact_value,
     strip_url_secrets,
 )
@@ -76,7 +77,7 @@ def exception_info(exc: BaseException) -> ExceptionInfo:
     return ExceptionInfo(
         type=type(exc).__name__,
         module=module,
-        message=strip_url_secrets(str(exc))[:MAX_CAUSE_MESSAGE],
+        message=redact_secret_patterns(strip_url_secrets(str(exc)))[:MAX_CAUSE_MESSAGE],
         url=clean_url(url) if url is not None else None,
         status_code=status if isinstance(status, int) else None,
     )
@@ -161,7 +162,11 @@ class ReproMendMiddleware:
                 filename=normalize_path(entry.filename, self.app_root),
                 lineno=entry.lineno or 0,
                 function=entry.name,
-                code_line=entry.line,
+                code_line=(
+                    redact_secret_patterns(strip_url_secrets(entry.line))
+                    if entry.line is not None
+                    else None
+                ),
             )
             for entry in tb_entries
         ]
@@ -198,7 +203,7 @@ class ReproMendMiddleware:
             environment=self.environment,
             commit_sha=self.commit_sha,
             exception_type=exc_type,
-            exception_message=strip_url_secrets(str(exc)),
+            exception_message=redact_secret_patterns(strip_url_secrets(str(exc))),
             culprit_file=culprit.filename,
             culprit_function=culprit.function,
             frames=frames,

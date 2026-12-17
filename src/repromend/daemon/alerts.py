@@ -25,7 +25,11 @@ import httpx
 
 from repromend.daemon.orchestrator.loop import HealingOutcome
 from repromend.schemas.events import ErrorEvent, ExternalDiagnosis
-from repromend.sdk.sanitizer import mask_personal_data, strip_url_secrets
+from repromend.sdk.sanitizer import (
+    mask_personal_data,
+    redact_secret_patterns,
+    strip_url_secrets,
+)
 
 ALERT_URL_ENV = "REPROMEND_ALERT_WEBHOOK_URL"
 ALERT_TOKEN_ENV = "REPROMEND_ALERT_TOKEN"
@@ -73,7 +77,7 @@ def _outgoing(text: str | None, detail: AlertDetail) -> str | None:
     """Texto que sai no alerta: sem segredo de URL e, salvo `full`, sem dado pessoal."""
     if text is None or detail == "minimal":
         return None
-    text = strip_url_secrets(text)
+    text = redact_secret_patterns(strip_url_secrets(text))
     return text if detail == "full" else mask_personal_data(text)
 
 
