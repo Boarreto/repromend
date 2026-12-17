@@ -412,3 +412,36 @@ def test_no_diff_button_without_a_fix(panel_page: Page, panel_url: str) -> None:
     panel_page.goto(f"{panel_url}/ui#incidents/inc-fail-01")
     expect(panel_page.locator("#detail")).to_contain_text("inc-fail-01")
     expect(panel_page.get_by_role("button", name="Ver diff")).to_have_count(0)
+
+
+def test_incident_list_is_keyboard_accessible_and_keeps_focus(
+    panel_page: Page, panel_url: str
+) -> None:
+    """Cada incidente é um botão: Enter/Espaço abre e o foco sobrevive ao refresh."""
+    panel_page.goto(f"{panel_url}/ui#incidents")
+    items = panel_page.locator("#list button.item")
+    expect(items).to_have_count(14)
+    expect(items.first).to_have_attribute("aria-current", "true")
+
+    second = items.nth(1)
+    second_id = second.get_attribute("data-event-id")
+    assert second_id
+    second.focus()
+    expect(second).to_be_focused()
+    panel_page.keyboard.press("Enter")
+    expect(panel_page).to_have_url(re.compile(rf"#incidents/{second_id}$"))
+    expect(panel_page.locator(f'#list button.item[data-event-id="{second_id}"]')).to_have_attribute(
+        "aria-current", "true"
+    )
+
+    # A lista é refeita a cada 2 s; o foco tem que continuar no mesmo incidente.
+    panel_page.wait_for_timeout(2600)
+    focused_id = panel_page.evaluate("document.activeElement?.dataset?.eventId")
+    assert focused_id == second_id
+
+    third = items.nth(2)
+    third_id = third.get_attribute("data-event-id")
+    assert third_id
+    third.focus()
+    panel_page.keyboard.press("Space")
+    expect(panel_page).to_have_url(re.compile(rf"#incidents/{third_id}$"))
