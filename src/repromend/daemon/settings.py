@@ -19,10 +19,12 @@ modelo copia a ligação dele para lá.
 import json
 import os
 import re
+import subprocess
 import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 from repromend.schemas.config import DEFAULT_LLM_MODEL
 
@@ -113,6 +115,34 @@ _PROVIDER_KEY_ENV = {
     "openai/": "OPENAI_API_KEY",
     "gemini/": "GEMINI_API_KEY",
 }
+_EXTRA_SECRET_ENVS = (
+    "ANTHROPIC_API_KEY",
+    "OPENAI_API_KEY",
+    "GEMINI_API_KEY",
+    "GITHUB_TOKEN",
+    "REPROMEND_TOKEN",
+    "REPROMEND_ALERT_TOKEN",
+    "REPROMEND_GITHUB_WEBHOOK_SECRET",
+    "REPROMEND_SENTRY_WEBHOOK_SECRET",
+)
+
+
+def _restrict_windows_acl(path: Path) -> None:
+    """No Windows, `0o600` não restringe NTFS: limita leitura/escrita ao usuário atual."""
+    if os.name != "nt":
+        return
+    user = (os.getenv("USERNAME") or "").strip()
+    if not user:
+        return
+    try:
+        subprocess.run(
+            ["icacls", str(path), "/inheritance:r", "/grant:r", f"{user}:(R,W)"],
+            capture_output=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return
 
 
 def provider_key_env(model: str) -> str | None:
@@ -153,8 +183,15 @@ def _validate(field: Field, value: str) -> str:
     if field.secret:
         if len(value) > MAX_SECRET_CHARS or any(c in value for c in "\r\n\t"):
             raise ValueError(f"{field.label}: valor inválido")
-    if field.kind == "url" and not _URL.fullmatch(value):
-        raise ValueError(f"{field.label}: use uma URL http(s)")
+    if field.kind == "url":
+        if not _URL.fullmatch(value):
+            raise ValueError(f"{field.label}: use uma URL http(s)")
+        try:
+            parts = urlsplit(value)
+        except ValueError as exc:
+            raise ValueError(f"{field.label}: URL inválida") from exc
+        if not field.secret and (parts.username is not None or parts.password is not None):
+            raise ValueError(f"{field.label}: não inclua usuário ou senha na URL")
     if field.kind == "repo" and not _REPO.fullmatch(value):
         raise ValueError(f"{field.label}: use o formato dono/nome")
     if field.kind == "ref" and (not _REF.fullmatch(value) or ".." in value):
@@ -266,6 +303,7 @@ class SettingsStore:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             json.dump(data, fh, indent=2)
         os.replace(tmp, self.path)
+        _restrict_windows_acl(self.path)
 
     def resolve(self, name: str) -> tuple[str | None, Source | None]:
         field = FIELD_BY_NAME[name]
@@ -417,10 +455,14 @@ class SettingsStore:
         return model in self._models
 
     def secret_values(self) -> list[str]:
-        """Toda chave conhecida, inclusive a dos modelos fora de uso, para tirar de mensagens."""
-        values = [self.get(field.name) for field in FIELDS if field.secret]
+        """Toda chave conhecida (painel, modelos salvos e variáveis de ambiente) para redação."""
+        values: list[str | None] = [self.get(field.name) for field in FIELDS if field.secret]
         values += [access.api_key for access in self._models.values()]
-        return [value for value in values if value]
+        for env_name in _EXTRA_SECRET_ENVS:
+            val = (os.getenv(env_name) or "").strip()
+            if val:
+                values.append(val)
+        return list(dict.fromkeys(value for value in values if value))
 
     def models_view(self) -> list[dict[str, Any]]:
         """Os modelos salvos e o que está em uso, sem nenhuma chave por inteiro."""

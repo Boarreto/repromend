@@ -4,6 +4,7 @@
 
 import hashlib
 import re
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote_plus, urlsplit
@@ -26,6 +27,16 @@ DEFAULT_SENSITIVE_KEYS = {
     "session",
     "private_key",
     "access_key",
+    "jwt",
+    "bearer",
+    "csrf",
+    "xsrf",
+    "refresh",
+    "oauth",
+    "supabase_key",
+    "service_role",
+    "anon_key",
+    "x_auth",
 }
 
 
@@ -44,6 +55,95 @@ def _has_sensitive_key(text: object, extra_keys: set[str] | None) -> bool:
     return any(_normalize_key(key) in normalized for key in keys)
 
 
+# Padrões de chaves de API, tokens, JWTs e blocos de chave privada que podem aparecer
+# em mensagens de exceção, corpos genéricos ou código proposto pelo LLM.
+_SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "chave privada PEM",
+        re.compile(
+            r"-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY-----"
+            r"[\s\S]{1,16000}?"
+            r"-----END [A-Z0-9 ]{0,40}PRIVATE KEY-----"
+        ),
+    ),
+    ("chave Anthropic", re.compile(r"\bsk-ant-[A-Za-z0-9_-]{12,200}\b")),
+    (
+        "chave OpenAI",
+        re.compile(r"\bsk-(?:proj-|svcacct-|live-|test-)?[A-Za-z0-9_-]{20,200}\b"),
+    ),
+    ("chave Google/Gemini", re.compile(r"\bAIza[0-9A-Za-z_-]{30,80}\b")),
+    (
+        "token GitHub",
+        re.compile(
+            r"\b(?:(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,100}"
+            r"|github_pat_[A-Za-z0-9_]{20,120})\b"
+        ),
+    ),
+    ("token Slack", re.compile(r"\bxox[baprs]-[0-9A-Za-z-]{10,120}\b")),
+    ("chave AWS", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    (
+        "JWT",
+        re.compile(r"\beyJ[A-Za-z0-9_-]{8,500}\.eyJ[A-Za-z0-9_-]{8,2000}\.[A-Za-z0-9_-]{8,500}\b"),
+    ),
+    (
+        "cabeçalho Bearer/Basic",
+        re.compile(
+            r"(?i)(?:\bAuthorization\s*[:=]\s*(?:Bearer|Basic)\s+|\bBearer\s+)"
+            r"[A-Za-z0-9._~+/-]{16,500}=*"
+        ),
+    ),
+)
+
+# Credenciais em URLs de banco, cache, fila ou HTTP ("postgresql://user:pass@host", "https://...").
+_URL_SCHEME = (
+    r"(?:https?|wss?|ftps?|postgres(?:ql)?(?:\+[a-z0-9_.-]{1,20})?|"
+    r"mysql(?:\+[a-z0-9_.-]{1,20})?|mariadb(?:\+[a-z0-9_.-]{1,20})?|"
+    r"rediss?|amqps?|mongodb(?:\+srv)?|mssql(?:\+[a-z0-9_.-]{1,20})?)"
+)
+_URL_WITH_USERINFO = re.compile(
+    rf"{_URL_SCHEME}://[^\s'\"<>/@]{{1,200}}@[^\s'\"<>?#]{{1,200}}",
+    re.IGNORECASE,
+)
+
+
+def redact_secret_patterns(text: str) -> str:
+    """Redige chaves de API, tokens, JWTs e chaves privadas no meio de um texto livre."""
+    if not text:
+        return text
+    cleaned = text
+    for _, pattern in _SECRET_PATTERNS:
+        cleaned = pattern.sub("[REDACTED]", cleaned)
+    return cleaned
+
+
+def find_secret_patterns(text: str, extra_secrets: Iterable[str] = ()) -> list[str]:
+    """Devolve rótulos dos segredos encontrados em `text` (sem devolver o valor do segredo)."""
+    if not text:
+        return []
+    found: list[str] = []
+    if _URL_WITH_USERINFO.search(text):
+        found.append("credencial em URL")
+    for label, pattern in _SECRET_PATTERNS:
+        if pattern.search(text):
+            found.append(label)
+    for secret in extra_secrets:
+        if isinstance(secret, str) and len(secret) >= 8 and secret in text:
+            found.append("chave configurada no daemon")
+            break
+    return found
+
+
+def scrub_secrets(text: str, known_secrets: Iterable[str] = (), *, max_chars: int = 400) -> str:
+    """Remove valores conhecidos, segredos de URL e padrões de chave de API de uma mensagem."""
+    cleaned = text
+    for secret in known_secrets:
+        if isinstance(secret, str) and len(secret) >= 6:
+            cleaned = cleaned.replace(secret, "…")
+    cleaned = strip_url_secrets(cleaned)
+    cleaned = redact_secret_patterns(cleaned)
+    return cleaned[:max_chars] if max_chars > 0 else cleaned
+
+
 def redact_value(data: Any, extra_keys: set[str] | None = None) -> Any:
     if isinstance(data, dict):
         cleaned: dict[str, Any] = {}
@@ -56,6 +156,9 @@ def redact_value(data: Any, extra_keys: set[str] | None = None) -> Any:
 
     if isinstance(data, list):
         return [redact_value(item, extra_keys) for item in data]
+
+    if isinstance(data, str):
+        return redact_secret_patterns(strip_url_secrets(data))
 
     return data
 
@@ -82,10 +185,12 @@ def redact_body(body: Any, extra_keys: set[str] | None = None) -> Any:
         return "&".join(
             f"{name}=[REDACTED]"
             if _has_sensitive_key(unquote_plus(f"{name}={value}"), extra_keys)
-            else name + sep + value
+            else name + sep + redact_secret_patterns(strip_url_secrets(value))
             for name, sep, value in pairs
         )
-    return "[REDACTED]" if _has_sensitive_key(body, extra_keys) else body
+    if _has_sensitive_key(body, extra_keys):
+        return "[REDACTED]"
+    return redact_secret_patterns(strip_url_secrets(body))
 
 
 # Quadros de fora da aplicação (bibliotecas, stdlib) vão sem o caminho absoluto da máquina:
@@ -108,15 +213,19 @@ def normalize_path(filename: str, app_root: Path) -> str:
     return EXTERNAL_PREFIX + path.name
 
 
-# Chaves de API costumam ir na query string ("?api_key=..."): URLs saem sem query,
-# fragmento e usuário/senha.
+# Chaves de API costumam ir na query string ("?api_key=...") e senhas de banco/cache no
+# userinfo ("postgresql://user:pass@host"): URLs saem sem query, fragmento e usuário/senha.
 _URL_EXTRAS = re.compile(
-    r"(https?://)(?:[^\s'\"<>/@]+@)?([^\s'\"<>?#]+)(?:[?#](?:[^\s'\"<>]*[^\s'\"<>.,;:!)\]])?)?"
+    rf"({_URL_SCHEME}://)(?:[^\s'\"<>/@]+@)?([^\s'\"<>?#]+)"
+    r"(?:[?#](?:[^\s'\"<>]*[^\s'\"<>.,;:!)\]])?)?",
+    re.IGNORECASE,
 )
 
 
 def strip_url_secrets(text: str) -> str:
-    """Tira query string, fragmento e usuário/senha das URLs citadas num texto."""
+    """Tira query string, fragmento e usuário/senha de URLs (HTTP, Postgres, Redis, AMQP...)."""
+    if "://" not in text:
+        return text
     return _URL_EXTRAS.sub(r"\1\2", text)
 
 

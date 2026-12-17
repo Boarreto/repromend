@@ -2798,6 +2798,1327 @@
       margin-top: 4px;
     }
 
+    /* Transição suave de tema (60fps GPU: View Transition via WAAPI + robô sem travar) */
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation: none;
+      mix-blend-mode: normal;
+    }
+
+    ::view-transition-old(root) {
+      z-index: 1;
+    }
+
+    ::view-transition-new(root) {
+      z-index: 2;
+    }
+
+    /* Evita re-blur por frame na topbar durante o clip-path radial */
+    html.theme-switching .topbar {
+      backdrop-filter: none;
+    }
+
+    html.theme-fade,
+    html.theme-fade body,
+    html.theme-fade .sidebar,
+    html.theme-fade .topbar,
+    html.theme-fade .card,
+    html.theme-fade .kpi,
+    html.theme-fade .tile,
+    html.theme-fade .list-col,
+    html.theme-fade .conn-nav,
+    html.theme-fade pre,
+    html.theme-fade input,
+    html.theme-fade button {
+      transition: background-color 480ms cubic-bezier(0.22, 1, 0.36, 1),
+        color 360ms ease, border-color 360ms ease !important;
+    }
+
+    /* Anel compacto (120px) escalado só por transform na GPU: zero stutter de VRAM */
+    #theme-wave {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 998;
+      opacity: 0;
+      will-change: transform, opacity;
+      transform: translate(-50%, -50%) scale(0.3);
+    }
+
+    #theme-wave.light {
+      border: 2.5px solid rgba(245, 184, 65, 0.9);
+      background: radial-gradient(circle, rgba(245, 184, 65, 0) 56%, rgba(245, 184, 65, 0.28) 100%);
+    }
+
+    #theme-wave.dark {
+      border: 2.5px solid rgba(56, 189, 248, 0.9);
+      background: radial-gradient(circle, rgba(56, 189, 248, 0) 56%, rgba(22, 224, 160, 0.24) 100%);
+    }
+
+    #theme-sparks {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 999;
+      overflow: hidden;
+    }
+
+    .theme-spark {
+      position: fixed;
+      width: 5px;
+      height: 5px;
+      border-radius: 1px;
+      image-rendering: pixelated;
+      will-change: transform, opacity;
+    }
+
+    .theme-glyph {
+      position: fixed;
+      width: 24px;
+      height: 24px;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+      will-change: transform, opacity;
+    }
+
+    .theme-glyph svg {
+      width: 22px;
+      height: 22px;
+      display: block;
+    }
+
+    #mascot svg {
+      will-change: transform;
+    }
+
+    #mascot.theme-light .blink rect {
+      fill: #F5B841;
+      transition: fill 220ms ease;
+    }
+
+    #mascot.theme-dark .blink rect {
+      fill: #38BDF8;
+      transition: fill 220ms ease;
+    }
+
+    /* Busca e filtro de datas (calendário próprio no tema Kintsugi Lab) */
+    .list-tools {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px 12px 10px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .list-tools input[type="search"],
+    .date-input-wrap input {
+      width: 100%;
+      font: 12px var(--rm-font-sans);
+      padding: 6px 8px;
+      border-radius: var(--rm-radius-sm);
+      border: 1px solid var(--line);
+      background: var(--rm-bg-surface-2);
+      color: var(--ink);
+    }
+
+    .date-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .date-input-wrap input {
+      font-family: var(--rm-font-mono);
+      font-size: 11px;
+      padding-right: 26px;
+    }
+
+    .date-btn {
+      position: absolute;
+      right: 3px;
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .date-btn svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    .date-btn:hover,
+    .date-btn[aria-expanded="true"] {
+      color: var(--accent);
+      background: var(--rm-bg-surface-3);
+    }
+
+    .list-tools input:focus-visible,
+    .date-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .date-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+      gap: 6px;
+      align-items: end;
+    }
+
+    .date-field {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+
+    .date-field label {
+      cursor: pointer;
+    }
+
+    /* Popover do calendário no visual Kintsugi Lab */
+    .cal-pop {
+      position: fixed;
+      z-index: 80;
+      width: 264px;
+      padding: 12px;
+      background: var(--rm-bg-surface-1);
+      border: 1px solid var(--rm-border-active);
+      border-radius: var(--rm-radius-md);
+      box-shadow: var(--rm-shadow-card);
+      color: var(--ink);
+      user-select: none;
+    }
+
+    .cal-pop[hidden] {
+      display: none;
+    }
+
+    .cal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .cal-title {
+      font: 600 13px var(--rm-font-display);
+      text-transform: capitalize;
+      letter-spacing: -0.01em;
+    }
+
+    .cal-nav {
+      display: flex;
+      gap: 4px;
+    }
+
+    .cal-nav button {
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border-radius: var(--rm-radius-sm);
+      border: 1px solid var(--line);
+      background: var(--rm-bg-surface-2);
+      color: var(--ink);
+      font: 600 14px/1 var(--rm-font-sans);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cal-nav button:hover {
+      background: var(--rm-bg-surface-3);
+      border-color: var(--rm-border-active);
+    }
+
+    .cal-week,
+    .cal-days {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 2px;
+    }
+
+    .cal-week {
+      margin-bottom: 4px;
+    }
+
+    .cal-week span {
+      text-align: center;
+      font: 600 10.5px var(--rm-font-mono);
+      color: var(--rm-text-muted);
+      padding: 3px 0;
+    }
+
+    .cal-day {
+      position: relative;
+      height: 30px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: var(--rm-radius-sm);
+      background: transparent;
+      color: var(--ink);
+      font: 500 12px/1 var(--rm-font-mono);
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 110ms ease, color 110ms ease, border-color 110ms ease;
+    }
+
+    .cal-day:hover {
+      background: var(--rm-bg-surface-3);
+    }
+
+    .cal-day.out {
+      color: var(--rm-text-muted);
+      opacity: 0.48;
+    }
+
+    .cal-day.in-range {
+      background: color-mix(in srgb, var(--accent) 14%, transparent);
+    }
+
+    .cal-day.today {
+      border-color: var(--warn);
+      color: var(--warn);
+      font-weight: 700;
+    }
+
+    .cal-day.selected {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #090B0E;
+      font-weight: 700;
+    }
+
+    [data-theme="light"] .cal-day.selected {
+      color: #FFFFFF;
+    }
+
+    .cal-day.has-inc::after {
+      content: "";
+      position: absolute;
+      bottom: 3px;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--ok);
+    }
+
+    .cal-day.selected.has-inc::after {
+      background: currentColor;
+    }
+
+    .cal-day:focus-visible,
+    .cal-nav button:focus-visible,
+    .cal-foot button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .cal-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--line);
+    }
+
+    .cal-foot button {
+      font: 600 11.5px var(--rm-font-sans);
+      padding: 4px 8px;
+      border-radius: var(--rm-radius-sm);
+      border: 0;
+      background: transparent;
+      color: var(--accent);
+      cursor: pointer;
+    }
+
+    .cal-foot button:hover {
+      background: var(--rm-bg-surface-2);
+    }
+
+    .cal-foot button.muted {
+      color: var(--muted);
+    }
+
+    .date-clear {
+      font: 500 11px var(--rm-font-sans);
+      padding: 6px 8px;
+      border-radius: var(--rm-radius-sm);
+      border: 1px solid var(--line);
+      background: none;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .date-clear:hover {
+      color: var(--ink);
+      border-color: var(--rm-border-active);
+    }
+
+    .date-clear[hidden] {
+      display: none;
+    }
+
+    /* Guardiões, memória de invariantes e auditorias proativas no Início */
+    #guardians {
+      margin-top: 14px;
+    }
+
+    #guardians[hidden] {
+      display: none;
+    }
+
+    .guardian-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .guardian-item {
+      background: var(--rm-bg-surface-2);
+      border: 1px solid var(--line);
+      border-radius: var(--rm-radius-md);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .guardian-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .guardian-name {
+      font: 600 13px var(--rm-font-mono);
+      color: var(--ink);
+    }
+
+    .guardian-paths {
+      font: 11px var(--rm-font-mono);
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+
+    .memory-list {
+      margin: 0;
+      padding-left: 16px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .proactive-section {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+
+    .memory-list li {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .memory-del {
+      flex: none;
+      background: none;
+      border: 0;
+      color: var(--rm-text-muted);
+      cursor: pointer;
+      font: 600 13px/1 var(--rm-font-mono);
+      padding: 2px 5px;
+      border-radius: 4px;
+    }
+
+    .memory-del:hover {
+      color: var(--bad);
+      background: color-mix(in srgb, var(--bad) 12%, transparent);
+    }
+
+    .memory-form {
+      display: flex;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .memory-form input {
+      flex: 1;
+      min-width: 0;
+      font: 12px var(--rm-font-sans);
+      padding: 6px 8px;
+      border-radius: var(--rm-radius-sm);
+      border: 1px solid var(--line);
+      background: var(--rm-bg-surface-1);
+      color: var(--ink);
+    }
+
+    .memory-form input:focus-visible,
+    .manual-box textarea:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .memory-form button {
+      font: 600 12px var(--rm-font-sans);
+      padding: 5px 10px;
+      border-radius: var(--rm-radius-sm);
+      border: 1px solid var(--rm-border-active);
+      background: var(--rm-bg-surface-1);
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .manual-box {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .manual-box textarea {
+      width: 100%;
+      min-height: 110px;
+      resize: vertical;
+      font: 12px/1.45 var(--rm-font-mono);
+      padding: 8px 10px;
+      border-radius: var(--rm-radius-sm);
+      border: 1px solid var(--line);
+      background: var(--code-bg);
+      color: var(--ink);
+    }
+
+    .cooldown-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .cooldown-head h3 {
+      margin: 0;
+    }
+
+    /* Fluxo direcionado do CICLO com setas e marcadores ao vivo */
+    .flow-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .flow-head h2 {
+      margin: 0;
+    }
+
+    .flow-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font: 600 12px/1.2 var(--rm-font-sans);
+      background: var(--rm-bg-surface-2);
+      color: var(--muted);
+    }
+
+    .flow-status.ok {
+      background: color-mix(in srgb, var(--ok) 14%, transparent);
+      color: var(--ok);
+    }
+
+    .flow-status.run {
+      background: color-mix(in srgb, var(--run) 14%, transparent);
+      color: var(--run);
+    }
+
+    .flow-status.warn {
+      background: color-mix(in srgb, var(--warn) 16%, transparent);
+      color: var(--warn);
+    }
+
+    .flow-status.bad {
+      background: color-mix(in srgb, var(--bad) 14%, transparent);
+      color: var(--bad);
+    }
+
+    .live-beacon {
+      position: relative;
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      flex: none;
+    }
+
+    .live-beacon.pulsing::after {
+      content: "";
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      border: 2px solid currentColor;
+      opacity: 0;
+      animation: rm-beacon 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+    }
+
+    @keyframes rm-beacon {
+      0% {
+        transform: scale(0.5);
+        opacity: 0.75;
+      }
+
+      100% {
+        transform: scale(1.65);
+        opacity: 0;
+      }
+    }
+
+    .flow-track {
+      display: flex;
+      align-items: stretch;
+      gap: 4px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .flow-track .step {
+      flex: 1 1 118px;
+      min-width: 112px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 10px 11px;
+      border: 1px solid var(--line);
+      position: relative;
+    }
+
+    .flow-track .step.done {
+      border-color: color-mix(in srgb, var(--ok) 32%, transparent);
+    }
+
+    .flow-track .step.active {
+      border-color: color-mix(in srgb, var(--run) 55%, transparent);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--run) 22%, transparent);
+    }
+
+    .flow-track .step.waiting {
+      border-color: color-mix(in srgb, var(--warn) 55%, transparent);
+      background: color-mix(in srgb, var(--warn) 12%, transparent);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--warn) 22%, transparent);
+    }
+
+    .flow-track .step.failed {
+      border-color: color-mix(in srgb, var(--bad) 50%, transparent);
+    }
+
+    .step-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 2px;
+    }
+
+    .step-icon {
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font: 700 10.5px/1 var(--rm-font-mono);
+      background: var(--rm-bg-surface-3);
+      color: var(--rm-text-muted);
+      flex: none;
+    }
+
+    .step.done .step-icon {
+      background: color-mix(in srgb, var(--ok) 20%, transparent);
+      color: var(--ok);
+    }
+
+    .step.active .step-icon {
+      background: color-mix(in srgb, var(--run) 20%, transparent);
+      color: var(--run);
+    }
+
+    .step.waiting .step-icon {
+      background: color-mix(in srgb, var(--warn) 22%, transparent);
+      color: var(--warn);
+    }
+
+    .step.failed .step-icon {
+      background: color-mix(in srgb, var(--bad) 20%, transparent);
+      color: var(--bad);
+    }
+
+    .step-tag {
+      font: 700 9.5px/1 var(--rm-font-mono);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 999px;
+      color: var(--rm-text-muted);
+      background: var(--rm-bg-surface-3);
+    }
+
+    .step.done .step-tag {
+      color: var(--ok);
+      background: color-mix(in srgb, var(--ok) 14%, transparent);
+    }
+
+    .step.active .step-tag {
+      color: var(--run);
+      background: color-mix(in srgb, var(--run) 16%, transparent);
+    }
+
+    .step.waiting .step-tag {
+      color: var(--warn);
+      background: color-mix(in srgb, var(--warn) 18%, transparent);
+    }
+
+    .step.failed .step-tag {
+      color: var(--bad);
+      background: color-mix(in srgb, var(--bad) 16%, transparent);
+    }
+
+    .flow-arrow {
+      flex: none;
+      width: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--rm-text-muted);
+      opacity: 0.55;
+    }
+
+    .flow-arrow svg {
+      width: 22px;
+      height: 16px;
+      display: block;
+    }
+
+    .flow-arrow.done {
+      color: var(--ok);
+      opacity: 1;
+    }
+
+    .flow-arrow.active {
+      color: var(--run);
+      opacity: 1;
+    }
+
+    .flow-arrow.waiting {
+      color: var(--warn);
+      opacity: 1;
+    }
+
+    .flow-arrow.failed {
+      color: var(--bad);
+      opacity: 0.85;
+    }
+
+    .flow-arrow.active .arrow-line,
+    .flow-arrow.waiting .arrow-line {
+      stroke-dasharray: 4 3;
+      animation: rm-flow-dash 0.9s linear infinite;
+    }
+
+    @keyframes rm-flow-dash {
+      to {
+        stroke-dashoffset: -14;
+      }
+    }
+
+    /* Linha do tempo conectada (trilho vertical + seta de direção + marcador AGORA) */
+    .timeline.connected {
+      position: relative;
+      padding-left: 26px;
+    }
+
+    .timeline.connected li {
+      position: relative;
+      padding: 9px 0 12px 10px;
+      border-bottom: 1px dashed var(--line);
+    }
+
+    .timeline.connected li:last-child {
+      border-bottom: 0;
+      padding-bottom: 2px;
+    }
+
+    .timeline.connected li::before {
+      content: "";
+      position: absolute;
+      left: -17px;
+      top: 22px;
+      bottom: -14px;
+      width: 2px;
+      background: var(--line);
+    }
+
+    .timeline.connected li:last-child::before {
+      display: none;
+    }
+
+    .timeline.connected li.tl-ok::before {
+      background: color-mix(in srgb, var(--ok) 45%, var(--line));
+    }
+
+    .timeline.connected li.tl-run::before {
+      background: color-mix(in srgb, var(--run) 55%, var(--line));
+    }
+
+    .timeline.connected li.tl-warn::before {
+      background: color-mix(in srgb, var(--warn) 55%, var(--line));
+    }
+
+    .timeline.connected li.tl-bad::before {
+      background: color-mix(in srgb, var(--bad) 55%, var(--line));
+    }
+
+    .tl-node {
+      position: absolute;
+      left: -25px;
+      top: 10px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font: 700 10px/1 var(--rm-font-mono);
+      background: var(--rm-bg-surface-2);
+      border: 2px solid var(--rm-text-muted);
+      color: var(--rm-text-muted);
+      z-index: 1;
+    }
+
+    .tl-ok .tl-node {
+      border-color: var(--ok);
+      color: var(--ok);
+      background: color-mix(in srgb, var(--ok) 14%, var(--panel));
+    }
+
+    .tl-run .tl-node {
+      border-color: var(--run);
+      color: var(--run);
+      background: color-mix(in srgb, var(--run) 16%, var(--panel));
+    }
+
+    .tl-warn .tl-node {
+      border-color: var(--warn);
+      color: var(--warn);
+      background: color-mix(in srgb, var(--warn) 16%, var(--panel));
+    }
+
+    .tl-bad .tl-node {
+      border-color: var(--bad);
+      color: var(--bad);
+      background: color-mix(in srgb, var(--bad) 16%, var(--panel));
+    }
+
+    .tl-current .tl-node {
+      box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 22%, transparent);
+    }
+
+    .tl-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tl-delta {
+      font: 500 11px var(--rm-font-mono);
+      color: var(--rm-text-muted);
+      background: var(--rm-bg-surface-2);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .tl-now {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font: 700 10px/1 var(--rm-font-mono);
+      letter-spacing: 0.04em;
+      padding: 3px 7px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--run) 16%, transparent);
+      color: var(--run);
+    }
+
+    .tl-warn .tl-now {
+      background: color-mix(in srgb, var(--warn) 18%, transparent);
+      color: var(--warn);
+    }
+
+    .tl-dir {
+      position: absolute;
+      left: -20px;
+      bottom: -5px;
+      font-size: 9px;
+      line-height: 1;
+      color: var(--rm-text-muted);
+      background: var(--panel);
+      padding: 0 1px;
+      z-index: 1;
+    }
+
+    /* Monitor vivo em Atividade ao vivo (#home) */
+    .live-strip {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 0 0 12px;
+      padding: 10px 12px;
+      border-radius: var(--rm-radius-md);
+      background: var(--rm-bg-surface-2);
+      border: 1px solid var(--line);
+    }
+
+    .live-strip-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font: 600 12.5px var(--rm-font-sans);
+    }
+
+    .live-strip.ok .live-strip-head {
+      color: var(--ok);
+    }
+
+    .live-strip.run .live-strip-head {
+      color: var(--run);
+    }
+
+    .live-strip.warn .live-strip-head {
+      color: var(--warn);
+    }
+
+    .live-strip.bad .live-strip-head {
+      color: var(--bad);
+    }
+
+    .live-strip-meta {
+      margin-left: auto;
+      font: 500 11px var(--rm-font-mono);
+      color: var(--muted);
+    }
+
+    .live-active-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 10px;
+      border-radius: var(--rm-radius-sm);
+      border: 1px solid var(--line);
+      background: var(--rm-bg-surface-1);
+      color: var(--ink);
+      font: 500 12px var(--rm-font-mono);
+      cursor: pointer;
+    }
+
+    .live-pill:hover {
+      border-color: var(--accent);
+      background: var(--rm-bg-surface-3);
+    }
+
+    .live-pill .live-where {
+      color: var(--muted);
+      font-family: var(--rm-font-sans);
+      font-size: 11.5px;
+    }
+
+    .live-pill.run .live-beacon {
+      color: var(--run);
+    }
+
+    .live-pill.warn .live-beacon {
+      color: var(--warn);
+    }
+
+    .feed-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex: none;
+      align-self: center;
+      background: var(--rm-text-muted);
+    }
+
+    .feed-dot.ok { background: var(--ok); }
+    .feed-dot.run { background: var(--run); }
+    .feed-dot.warn { background: var(--warn); }
+    .feed-dot.bad { background: var(--bad); }
+
+    .feed-arrow {
+      color: var(--rm-text-muted);
+      font-family: var(--rm-font-mono);
+      font-size: 11px;
+    }
+
+    .item-live-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 3px;
+      font: 500 11px var(--rm-font-sans);
+      color: var(--run);
+    }
+
+    .item-live-line.warn {
+      color: var(--warn);
+    }
+
+    /* Card de Verificações de Segurança (#security no Início) */
+    #security {
+      margin-top: 14px;
+    }
+
+    #security[hidden] {
+      display: none;
+    }
+
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .sec-head h2 {
+      margin: 0;
+    }
+
+    .sec-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 10px;
+    }
+
+    .sec-item {
+      background: var(--rm-bg-surface-2);
+      border: 1px solid var(--line);
+      border-radius: var(--rm-radius-md);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .sec-item-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font: 600 12.5px var(--rm-font-sans);
+    }
+
+    .sec-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex: none;
+    }
+
+    .sec-dot.ok { background: var(--ok); }
+    .sec-dot.warn { background: var(--warn); }
+    .sec-dot.bad { background: var(--bad); }
+
+    .sec-detail {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .sec-action {
+      font: 500 11.5px var(--rm-font-mono);
+      color: var(--warn);
+      margin-top: 2px;
+      overflow-wrap: anywhere;
+    }
+
+    .sec-item.bad .sec-action {
+      color: var(--bad);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .live-beacon.pulsing::after,
+      .flow-arrow.active .arrow-line,
+      .flow-arrow.waiting .arrow-line {
+        animation: none !important;
+      }
+    }
+
+    /* Legenda expansível de marcadores (Ciclo, Linha do tempo, Ao vivo e Calendário) */
+    .flow-head-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .legend-toggle {
+      font: 600 11px var(--rm-font-sans);
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--rm-bg-surface-2);
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .legend-toggle:hover,
+    .legend-toggle[aria-expanded="true"] {
+      color: var(--ink);
+      border-color: var(--rm-border-active);
+      background: var(--rm-bg-surface-3);
+    }
+
+    .marker-guide {
+      margin: 10px 0 12px;
+      padding: 10px 12px;
+      border-radius: var(--rm-radius-md);
+      background: var(--rm-bg-surface-2);
+      border: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 8px 12px;
+      font-size: 11.5px;
+    }
+
+    .marker-guide[hidden] {
+      display: none;
+    }
+
+    .mg-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .mg-badge {
+      flex: none;
+      margin-top: 1px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-width: 22px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font: 700 10px/1.2 var(--rm-font-mono);
+      background: var(--rm-bg-surface-3);
+      color: var(--muted);
+    }
+
+    .mg-badge.ok {
+      color: var(--ok);
+      background: color-mix(in srgb, var(--ok) 15%, transparent);
+    }
+
+    .mg-badge.run {
+      color: var(--run);
+      background: color-mix(in srgb, var(--run) 15%, transparent);
+    }
+
+    .mg-badge.warn {
+      color: var(--warn);
+      background: color-mix(in srgb, var(--warn) 17%, transparent);
+    }
+
+    .mg-badge.bad {
+      color: var(--bad);
+      background: color-mix(in srgb, var(--bad) 15%, transparent);
+    }
+
+    .mg-copy {
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .mg-copy b {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .cal-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      margin-top: 8px;
+      padding-top: 7px;
+      border-top: 1px dashed var(--line);
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+
+    .cal-legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .cal-swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      display: inline-block;
+      flex: none;
+    }
+
+    .cal-swatch.today {
+      border: 1.5px solid var(--warn);
+    }
+
+    .cal-swatch.selected {
+      background: var(--accent);
+    }
+
+    .cal-swatch.inc {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ok);
+    }
+
+    /* Simulador de escopo & triagem (0 tokens) */
+    .sim-box {
+      margin-top: 10px;
+      padding: 12px 14px;
+      border-radius: var(--rm-radius-md);
+      background: var(--rm-bg-surface-2);
+      border: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sim-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .sim-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 8px;
+    }
+
+    .sim-grid label {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .sim-grid input {
+      width: 100%;
+      font: 12px var(--rm-font-mono);
+      padding: 6px 8px;
+      border-radius: var(--rm-radius-sm);
+      border: 1px solid var(--line);
+      background: var(--rm-bg-surface-1);
+      color: var(--ink);
+    }
+
+    .sim-grid input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .sim-out {
+      padding: 10px 12px;
+      border-radius: var(--rm-radius-sm);
+      background: var(--rm-bg-surface-1);
+      border: 1px solid var(--line);
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .sim-out-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Inspetor de auditorias proativas de PR */
+    .proactive-findings {
+      margin-top: 8px;
+      padding: 10px 12px;
+      border-radius: var(--rm-radius-md);
+      background: var(--rm-bg-surface-2);
+      border: 1px solid var(--line);
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .proactive-finding-item {
+      padding-top: 8px;
+      border-top: 1px dashed var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .proactive-finding-item:first-child {
+      padding-top: 0;
+      border-top: 0;
+    }
+
+    .proactive-section h3 {
+      font: 600 13px var(--rm-font-display);
+      margin: 0 0 8px;
+    }
+
     @media (max-width: 860px) {
       body {
         grid-template-columns: minmax(0, 1fr);
@@ -2867,6 +4188,7 @@
     <div class="sidebar-foot">
       <div class="daemon"><span class="live" id="live" title="conexão com o daemon"></span>
         <span id="live-text">Daemon</span></div>
+      <button type="button" class="ghost" id="session-lock" hidden title="Remove o token desta aba e trava o painel">Bloquear sessão</button>
       <div class="bot-pref">
         <span class="foot-label" id="bot-mode-label">Robô</span>
         <div class="bot-dropdown" id="bot-dropdown">
@@ -2934,12 +4256,39 @@
       <h2 class="section-title">Situação do sistema</h2>
       <section id="status" aria-label="Situação do daemon" aria-live="polite"></section>
       <div class="card" id="activity"></div>
+      <div class="card" id="guardians" hidden></div>
+      <div class="card" id="security" hidden></div>
     </section>
     <div class="chart-tip" id="chart-tip" role="tooltip" hidden></div>
+    <div class="cal-pop" id="cal-popover" role="dialog" aria-label="Escolher data" hidden></div>
     <section id="connections" class="hide" role="tabpanel" aria-labelledby="tab-connections"></section>
     <main id="incidents" class="hide" role="tabpanel" aria-labelledby="tab-incidents">
       <div class="list-col">
         <div id="filters" role="group" aria-label="Filtrar incidentes"></div>
+        <div id="incident-search" class="list-tools" role="search" aria-label="Buscar e filtrar por data">
+          <input type="search" id="filter-q" placeholder="Buscar erro, arquivo ou agente…" aria-label="Buscar incidentes" autocomplete="off">
+          <div class="date-row">
+            <div class="date-field">
+              <label for="filter-from">De</label>
+              <div class="date-input-wrap">
+                <input type="text" id="filter-from" placeholder="dd/mm/aaaa" aria-label="Data inicial" autocomplete="off" inputmode="numeric">
+                <button type="button" class="date-btn" data-cal-for="filter-from" aria-label="Abrir calendário inicial" aria-haspopup="dialog" aria-expanded="false">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M5 1.8v2.4M11 1.8v2.4M2 6.5h12"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="date-field">
+              <label for="filter-to">Até</label>
+              <div class="date-input-wrap">
+                <input type="text" id="filter-to" placeholder="dd/mm/aaaa" aria-label="Data final" autocomplete="off" inputmode="numeric">
+                <button type="button" class="date-btn" data-cal-for="filter-to" aria-label="Abrir calendário final" aria-haspopup="dialog" aria-expanded="false">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M5 1.8v2.4M11 1.8v2.4M2 6.5h12"/></svg>
+                </button>
+              </div>
+            </div>
+            <button type="button" class="date-clear" id="filter-clear" hidden>Limpar</button>
+          </div>
+        </div>
         <nav id="list" aria-label="Incidentes" aria-busy="true"></nav>
       </div>
       <section id="detail">
@@ -2953,6 +4302,8 @@
       aria-controls="mascot-say"></button>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div id="theme-wave" aria-hidden="true"></div>
+  <div id="theme-sparks" aria-hidden="true"></div>
   <script>
     "use strict";
 
@@ -3004,7 +4355,18 @@
       return node;
     }
 
+    // Guarda a rolagem interna dos blocos <pre> (ex.: rascunho do PR, logs da sandbox) para
+    // que atualizações do painel nunca devolvam a barra de rolagem ao topo.
+    const preScroll = new Map();
+
     function fold(key, label, content) {
+      const scrollKey = `${selected || ""}:${key}`;
+      if (content && content.tagName === "PRE") {
+        content.dataset.preKey = scrollKey;
+        content.addEventListener("scroll", () => {
+          preScroll.set(scrollKey, { top: content.scrollTop, left: content.scrollLeft });
+        }, { passive: true });
+      }
       const node = el("details", { open: openKeys.has(key) }, el("summary", {}, label), content);
       node.addEventListener("toggle", () => node.open ? openKeys.add(key) : openKeys.delete(key));
       return node;
@@ -3031,6 +4393,38 @@
     // Token do daemon (REPROMEND_TOKEN): fica só nesta aba (sessionStorage), nunca na URL.
     const TOKEN_KEY = "repromend-token";
 
+    function syncSessionLock() {
+      const btn = document.getElementById("session-lock");
+      if (btn) btn.hidden = !sessionStorage.getItem(TOKEN_KEY);
+    }
+
+    function lockSession() {
+      sessionStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(PROBLEMS_KEY);
+      syncSessionLock();
+      lastDetailSig = null;
+      lastListSig = null;
+      lastStatusSig = null;
+      lastActivitySig = null;
+      lastDashSig = null;
+      lastGuardiansSig = null;
+      lastSecuritySig = null;
+      dashData = null;
+      activity = null;
+      document.getElementById("list").replaceChildren();
+      document.getElementById("detail").replaceChildren(
+        el("div", { class: "placeholder" }, "Sessão bloqueada. Informe o token para continuar."),
+      );
+      document.getElementById("dash").replaceChildren();
+      document.getElementById("activity").replaceChildren();
+      document.getElementById("guardians").hidden = true;
+      document.getElementById("security").hidden = true;
+      const form = document.getElementById("auth");
+      form.hidden = true;
+      showAuth("Sessão bloqueada. Informe REPROMEND_TOKEN para entrar:", true);
+      toast("Sessão bloqueada nesta aba.");
+    }
+
     function showAuth(message, askToken) {
       const form = document.getElementById("auth");
       if (!form.hidden) return;
@@ -3049,6 +4443,7 @@
         const value = form.elements.token.value.trim();
         if (!value) return;
         sessionStorage.setItem(TOKEN_KEY, value);
+        syncSessionLock();
         form.hidden = true;
         loadInfo();
         refresh();
@@ -3068,7 +4463,7 @@
         body: body === undefined ? undefined : JSON.stringify(body)
       });
       if (response.status === 401) {
-        if (token) sessionStorage.removeItem(TOKEN_KEY);
+        if (token) { sessionStorage.removeItem(TOKEN_KEY); syncSessionLock(); }
         showAuth(token ? "Token recusado. Tente de novo:" : "Este daemon exige token:", true);
       } else if (response.status === 403) {
         showAuth("O daemon está sem REPROMEND_TOKEN e só atende a própria máquina.", false);
@@ -3209,7 +4604,15 @@
       ));
     }
 
+    let lastDetailSig = null;
+    let lastListSig = null;
+    let lastStatusSig = null;
+    let lastActivitySig = null;
+    let lastDashSig = null;
+    let lastGuardiansSig = null;
+
     function renderDetailSkeleton() {
+      lastDetailSig = null;
       const detail = document.getElementById("detail");
       detail.setAttribute("aria-busy", "true");
       detail.replaceChildren(
@@ -3279,7 +4682,7 @@
 
     // Filtro da lista de incidentes. `outcome` vem dos chips; `agent` e `day` chegam por
     // clique no dashboard e aparecem como chip removível.
-    const listFilter = { outcome: "all", agent: null, day: null };
+    const listFilter = { outcome: "all", agent: null, day: null, q: "", from: "", to: "" };
     const FILTER_CHIPS = [
       { key: "all", label: "Todos" },
       { key: "failed", label: "Precisam de você" },
@@ -3288,25 +4691,107 @@
       { key: "external", label: "Externos" },
     ];
 
+    function parseUserDate(raw) {
+      const text = (raw || "").trim();
+      if (!text) return "";
+      let y, m, d;
+      let match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+      if (match) {
+        [, y, m, d] = match.map(Number);
+      } else {
+        match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text);
+        if (!match) return "";
+        [, d, m, y] = match.map(Number);
+      }
+      const check = new Date(y, m - 1, d);
+      if (check.getFullYear() !== y || check.getMonth() !== m - 1 || check.getDate() !== d) {
+        return "";
+      }
+      return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    }
+
+    function formatDisplayDate(ymd) {
+      if (!ymd) return "";
+      const parts = ymd.split("-");
+      return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : ymd;
+    }
+
+    function syncSearchControls() {
+      const qEl = document.getElementById("filter-q");
+      const fromEl = document.getElementById("filter-from");
+      const toEl = document.getElementById("filter-to");
+      const clearEl = document.getElementById("filter-clear");
+      if (qEl && document.activeElement !== qEl && qEl.value !== listFilter.q) {
+        qEl.value = listFilter.q;
+      }
+      if (fromEl && document.activeElement !== fromEl) {
+        const shown = formatDisplayDate(listFilter.from);
+        if (fromEl.value !== shown) fromEl.value = shown;
+      }
+      if (toEl && document.activeElement !== toEl) {
+        const shown = formatDisplayDate(listFilter.to);
+        if (toEl.value !== shown) toEl.value = shown;
+      }
+      if (clearEl) clearEl.hidden = !(listFilter.q || listFilter.from || listFilter.to);
+    }
+
+    function localDayBound(ymd, endOfDay) {
+      const parts = ymd.split("-").map(Number);
+      if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+      return endOfDay
+        ? new Date(parts[0], parts[1] - 1, parts[2], 23, 59, 59, 999)
+        : new Date(parts[0], parts[1] - 1, parts[2], 0, 0, 0, 0);
+    }
+
     function openIncidents(filter = {}) {
-      Object.assign(listFilter, { outcome: "all", agent: null, day: null }, filter);
+      Object.assign(listFilter, { outcome: "all", agent: null, day: null, q: "", from: "", to: "" }, filter);
+      syncSearchControls();
       selected = null;
       openKeys.clear();
       showView("incidents");
     }
 
-    function matchesFilter(inc) {
-      if (listFilter.outcome !== "all" && outcomeOf(inc.status) !== listFilter.outcome) return false;
+    function matchesQueryAndDate(inc) {
       if (listFilter.agent && (inc.agent || "sem agente") !== listFilter.agent) return false;
       if (listFilter.day && !(inc.timestamp && dayKey(new Date(inc.timestamp)) === listFilter.day.key)) return false;
+      if (listFilter.from || listFilter.to) {
+        if (!inc.timestamp) return false;
+        const ts = new Date(inc.timestamp);
+        if (listFilter.from) {
+          const bound = localDayBound(listFilter.from, false);
+          if (bound && ts < bound) return false;
+        }
+        if (listFilter.to) {
+          const bound = localDayBound(listFilter.to, true);
+          if (bound && ts > bound) return false;
+        }
+      }
+      if (listFilter.q) {
+        const needle = listFilter.q.trim().toLowerCase();
+        if (needle) {
+          const hay = [
+            inc.event_id, inc.exception_type, inc.exception_message,
+            inc.culprit_file, inc.culprit_function, inc.agent,
+          ].filter(Boolean).join(" ").toLowerCase();
+          if (!hay.includes(needle)) return false;
+        }
+      }
       return true;
     }
 
+    function matchesFilter(inc) {
+      if (listFilter.outcome !== "all" && outcomeOf(inc.status) !== listFilter.outcome) return false;
+      return matchesQueryAndDate(inc);
+    }
+
     function renderFilters(incidents) {
-      const count = (key) => incidents.filter((inc) => key === "all" || outcomeOf(inc.status) === key).length;
+      const scopedBase = (listFilter.q || listFilter.from || listFilter.to)
+        ? incidents.filter(matchesQueryAndDate)
+        : incidents;
+      const count = (key) => scopedBase.filter((inc) => key === "all" || outcomeOf(inc.status) === key).length;
       const chips = FILTER_CHIPS.map((chip) => el("button", {
         type: "button", class: "chip", "aria-pressed": String(listFilter.outcome === chip.key),
-        onclick: () => { listFilter.outcome = chip.key; selected = null; loadList().then(loadDetail); },
+        onclick: () => { listFilter.outcome = chip.key; selected = null; lastListSig = null; loadList(true).then(() => loadDetail(true)); },
       }, chip.label, el("span", { class: "n" }, count(chip.key))));
       const scoped = [];
       if (listFilter.agent) scoped.push(["agente", listFilter.agent, "agent"]);
@@ -3314,25 +4799,46 @@
       for (const [kind, value, key] of scoped) {
         chips.push(el("button", {
           type: "button", class: "chip scope", title: "tirar este filtro",
-          onclick: () => { listFilter[key] = null; selected = null; loadList().then(loadDetail); },
+          onclick: () => { listFilter[key] = null; selected = null; lastListSig = null; loadList(true).then(() => loadDetail(true)); },
         }, `${kind}: ${value}`, el("span", { "aria-hidden": "true" }, "×")));
       }
       document.getElementById("filters").replaceChildren(...chips);
+      syncSearchControls();
     }
 
-    async function loadList() {
+    const incidentDays = new Set();
+
+    function toYmd(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    async function loadList(force = false) {
       const live = document.getElementById("live");
       const list = document.getElementById("list");
       try {
         const all = (await getJson("/api/incidents?limit=200")).incidents;
-        listLoaded = true;
-        list.setAttribute("aria-busy", "false");
-        renderFilters(all);
+        incidentDays.clear();
+        for (const inc of all) {
+          if (inc.timestamp) incidentDays.add(toYmd(new Date(inc.timestamp)));
+        }
         const incidents = all.filter(matchesFilter);
+        const nextSelected = incidents.length
+          ? (selected && incidents.some((inc) => inc.event_id === selected) ? selected : incidents[0].event_id)
+          : null;
+        const listSig = JSON.stringify({ all, filter: listFilter, selected: nextSelected });
         live.classList.remove("off");
+        list.setAttribute("aria-busy", "false");
+        if (!force && listLoaded && lastListSig === listSig) return;
+        listLoaded = true;
+        lastListSig = listSig;
+        renderFilters(all);
         if (!incidents.length) {
           selected = null;
           renderedDetailId = null;
+          lastDetailSig = null;
           list.replaceChildren(el("div", { class: "empty" }, all.length
             ? "Nenhum incidente com este filtro."
             : "Nenhum incidente ainda. Assim que a aplicação lançar um erro não tratado, ele aparece aqui."));
@@ -3342,9 +4848,8 @@
             "Nada para mostrar ainda."));
           return;
         }
-        if (!selected || !incidents.some((inc) => inc.event_id === selected)) {
-          selected = incidents[0].event_id;
-        }
+        selected = nextSelected;
+        const scrollTop = list.scrollTop;
         // A lista é refeita a cada 2 s: guarda qual incidente estava com o foco
         // do teclado para devolver o foco a ele depois da troca dos itens.
         const focusedId = list.contains(document.activeElement)
@@ -3359,6 +4864,7 @@
             if (selected !== inc.event_id) {
               selected = inc.event_id;
               openKeys.clear();
+              lastListSig = null;
               writeRoute(true);
               renderDetailSkeleton();
             }
@@ -3368,12 +4874,18 @@
           el("div", { class: "row" }, el("span", { class: "exc" }, inc.exception_type), badge(inc.status)),
           el("div", { class: "where" }, `${inc.culprit_file}:${inc.culprit_function}`),
           el("div", { class: "where" }, `${time(inc.timestamp)} · ${inc.agent || "sem agente"}`),
+          RUNNING.includes(inc.status) ? el("div", {
+            class: `item-live-line${inc.status === "waiting_llm" || inc.status === "queued" ? " warn" : ""}`,
+          },
+            el("span", { class: "live-beacon pulsing", "aria-hidden": "true" }),
+            liveStepLabel(inc.status, inc.last_step)) : null,
         )));
         if (focusedId) {
           const focused = [...list.children].find(
             (item) => item.dataset.eventId === focusedId);
           if (focused) focused.focus({ preventScroll: true });
         }
+        list.scrollTop = scrollTop;
       } catch (_) {
         live.classList.add("off");
         if (!listLoaded) {
@@ -3419,6 +4931,179 @@
       ];
     }
 
+    // Estado das legendas explicativas de marcadores (preservado entre refreshes de 2 s).
+    let showCycleLegend = false;
+    let showLiveLegend = false;
+
+    const CYCLE_MARKER_DOCS = [
+      ["ok", "✓ OK", "Etapa concluída", "Esta fase já rodou e passou sem erro."],
+      ["run", "● AO VIVO", "Executando agora", "O daemon está trabalhando nesta fase neste momento."],
+      ["warn", "● PARADO", "Aguardando ação/fila", "Fluxo pausado esperando resposta manual, modelo ou vaga na fila."],
+      ["bad", "✕ PAROU", "Falha na etapa", "O ciclo parou aqui (erro, guardrail ou limite de tentativas)."],
+      ["", "01..05", "Pendente", "Etapa futura que ainda não foi alcançada."],
+      ["run", "→", "Seta de direção", "Mostra para onde o fluxo avança; tracejada animada = transição em curso."],
+      ["run", "AGORA", "Passo atual", "Marca o último passo ativo na linha do tempo vertical."],
+      ["warn", "PARADO AQUI", "Ponto de pausa", "Indica exatamente em qual passo o ciclo está esperando."],
+      ["", "▾ / +12s", "Ordem e tempo", "Seta indica sequência cronológica e +tempo mostra duração desde o passo anterior."],
+    ];
+
+    const LIVE_MARKER_DOCS = [
+      ["ok", "● Verde", "Tudo ok", "Daemon no ar, Docker saudável e aguardando novos erros."],
+      ["run", "● Ciano", "Correndo ok", "Ciclo ativo executando testes na sandbox ou chamando o modelo."],
+      ["warn", "● Dourado", "Parado / Atenção", "Aguardando JSON manual, vaga na fila, retry de modelo ou chave."],
+      ["bad", "● Vermelho", "Problema / Falha", "Docker fora do ar ou etapa encerrada com erro/guardrail."],
+      ["run", "→", "Destino no feed", "Separa a etapa executada do incidente correspondente (clique para abrir)."],
+    ];
+
+    const STEP_STATE_TITLES = {
+      done: "OK — etapa concluída sem erros",
+      active: "AO VIVO — etapa executando neste momento",
+      waiting: "PARADO — aguardando resposta do modelo ou vaga na fila",
+      failed: "PAROU — o ciclo foi interrompido com falha nesta etapa",
+      "": "PENDENTE — etapa ainda não alcançada",
+    };
+
+    const TIMELINE_TONE_TITLES = {
+      ok: "Concluído com sucesso",
+      run: "Passo de execução normal",
+      warn: "Atenção ou pausa no fluxo (fila, modo manual, retry ou triagem)",
+      bad: "Falha ou bloqueio nesta etapa",
+    };
+
+    function renderMarkerGuide(docs, id, open) {
+      return el("div", { class: "marker-guide", id, hidden: !open },
+        docs.map(([tone, sym, name, desc]) => el("div", { class: "mg-item" },
+          el("span", { class: `mg-badge${tone ? ` ${tone}` : ""}` }, sym),
+          el("div", { class: "mg-copy" }, el("b", {}, `${name}: `), desc))));
+    }
+
+    function liveStepLabel(status, lastStep, phase, attempt, manual) {
+      if (status === "queued") return "Na fila · aguardando vaga";
+      if (status === "waiting_llm") {
+        return manual ? "Parado · aguardando JSON manual" : "Aguardando resposta do modelo";
+      }
+      if (lastStep === "sandbox_started") {
+        const p = phase === "red" ? "RED" : phase === "green" ? `GREEN #${attempt || 1}` : "sandbox";
+        return `Rodando na sandbox (${p})`;
+      }
+      if (lastStep === "llm_retry") return "Modelo ocupado · aguardando nova tentativa";
+      return STEP[lastStep] || STATUS[status] || "Em andamento";
+    }
+
+    function flowArrowSvg(state) {
+      const box = document.createElement("template");
+      box.innerHTML = `<span class="flow-arrow ${state}" aria-hidden="true"><svg viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line class="arrow-line" x1="2" y1="8" x2="18" y2="8"/><path d="M13 3l6 5-6 5"/></svg></span>`;
+      return box.content.firstChild;
+    }
+
+    function flowSummary(detail, phases) {
+      const status = detail.status;
+      const run = currentRun(detail.progress);
+      const last = run[run.length - 1] || {};
+      const elapsedSec = last.at ? Math.max(0, Math.floor((Date.now() - new Date(last.at).getTime()) / 1000)) : null;
+      const elapsedTxt = elapsedSec === null ? "" : ` · ${ago(elapsedSec)}`;
+      const stalled = RUNNING.includes(status) && elapsedSec !== null && elapsedSec >= 180;
+
+      if (status === "fixed") {
+        return { tone: "ok", pulse: false, text: "Fluxo concluído · correção validada e entregue" };
+      }
+      if (status === "external") {
+        return { tone: "warn", pulse: false, text: "Triagem: falha externa (sem ciclo de código)" };
+      }
+      if (["error", "repro_failed", "max_iterations_exceeded", "guardrail_blocked"].includes(status)) {
+        const stoppedAt = (phases.find(([, st]) => st === "failed") || [])[0];
+        const where = stoppedAt ? ` em ${stoppedAt}` : "";
+        return { tone: "bad", pulse: false, text: `Fluxo parou${where} · ${STATUS[status] || status}` };
+      }
+      if (status === "waiting_llm" || status === "queued") {
+        const where = (phases.find(([, st]) => st === "waiting" || st === "active") || [])[0] || "fila";
+        const label = liveStepLabel(status, last.step, last.phase, last.attempt, last.manual);
+        return {
+          tone: "warn",
+          pulse: true,
+          text: `Parado em ${where} · ${label}${elapsedTxt}`,
+        };
+      }
+      const activePhase = (phases.find(([, st]) => st === "active") || [])[0] || "Execução";
+      const stepTxt = liveStepLabel(status, last.step, last.phase, last.attempt, last.manual);
+      if (stalled) {
+        return {
+          tone: "warn",
+          pulse: true,
+          text: `Sem atualização em ${activePhase} (${stepTxt})${elapsedTxt}`,
+        };
+      }
+      return {
+        tone: "run",
+        pulse: true,
+        text: `Correndo ok em ${activePhase} · ${stepTxt}${elapsedTxt}`,
+      };
+    }
+
+    function renderCycleCard(detail) {
+      const phases = phaseSteps(detail);
+      const summary = flowSummary(detail, phases);
+      const stepLabels = {
+        done: ["✓", "OK"],
+        active: [null, "AO VIVO"],
+        waiting: [null, "PARADO"],
+        failed: ["✕", "PAROU"],
+      };
+      const items = [];
+      phases.forEach(([name, state, hint], idx) => {
+        const [iconTxt, tagTxt] = stepLabels[state] || [String(idx + 1).padStart(2, "0"), "PENDENTE"];
+        const iconNode = state === "active" || state === "waiting"
+          ? el("span", { class: "step-icon", "aria-hidden": "true" },
+            el("span", { class: "live-beacon pulsing" }))
+          : el("span", { class: "step-icon", "aria-hidden": "true" }, iconTxt);
+        items.push(el("div", {
+          class: `step ${state}`,
+          title: `${name}: ${STEP_STATE_TITLES[state] || STEP_STATE_TITLES[""]}`,
+          "aria-current": state === "active" || state === "waiting" ? "step" : null,
+        },
+          el("div", { class: "step-top" }, iconNode, el("span", { class: "step-tag" }, tagTxt)),
+          el("b", {}, name),
+          el("span", {}, hint)));
+        if (idx < phases.length - 1) {
+          const nextName = phases[idx + 1][0];
+          const nextState = phases[idx + 1][1];
+          const arrowState = state === "done" && (nextState === "done" || nextState === "active" || nextState === "waiting" || nextState === "failed")
+            ? nextState
+            : state === "done" ? "done" : "";
+          const arrow = flowArrowSvg(arrowState);
+          arrow.title = `Fluxo: ${name} → ${nextName}`;
+          items.push(arrow);
+        }
+      });
+      const legendBtn = el("button", {
+        type: "button",
+        class: "legend-toggle",
+        id: "cycle-legend-btn",
+        "aria-expanded": String(showCycleLegend),
+        "aria-controls": "cycle-marker-guide",
+        onclick: () => {
+          showCycleLegend = !showCycleLegend;
+          const guide = document.getElementById("cycle-marker-guide");
+          if (guide) guide.hidden = !showCycleLegend;
+          legendBtn.setAttribute("aria-expanded", String(showCycleLegend));
+        },
+      }, "? Marcadores");
+      return el("div", { class: "card", id: "cycle-card" },
+        el("div", { class: "flow-head" },
+          el("h2", {}, "Ciclo"),
+          el("div", { class: "flow-head-right" },
+            el("div", {
+              class: `flow-status ${summary.tone}`,
+              id: "flow-live-status",
+              title: "Estado em tempo real do fluxo deste incidente",
+            },
+              el("span", { class: `live-beacon${summary.pulse ? " pulsing" : ""}`, "aria-hidden": "true" }),
+              summary.text),
+            legendBtn)),
+        renderMarkerGuide(CYCLE_MARKER_DOCS, "cycle-marker-guide", showCycleLegend),
+        el("div", { class: "steps flow-track" }, items));
+    }
+
     function describe(entry) {
       switch (entry.step) {
         case "received": return `agente ${entry.agent}`;
@@ -3450,8 +5135,41 @@
       }
     }
 
-    function timelineItem(entry, index) {
+    function stepTone(entry) {
+      const step = entry.step || "";
+      if (step === "error" || step.endsWith("failed") || step === "guardrail_blocked"
+        || (step === "alert" && entry.sent === false)
+        || (step === "sandbox_finished" && entry.phase === "green" && !entry.success)) {
+        return "bad";
+      }
+      if (step === "repro_confirmed" || step === "pr"
+        || (step === "sandbox_finished" && entry.success)
+        || (step === "alert" && entry.sent)) {
+        return "ok";
+      }
+      if (step === "queued" || step === "llm_retry" || step === "repro_weak"
+        || step === "suspicious_input" || step === "triage"
+        || (step === "llm_request" && entry.manual)) {
+        return "warn";
+      }
+      return "run";
+    }
+
+    function formatDelta(prevIso, curIso) {
+      if (!prevIso || !curIso) return null;
+      const diffSec = Math.round((new Date(curIso).getTime() - new Date(prevIso).getTime()) / 1000);
+      if (Number.isNaN(diffSec) || diffSec <= 0) return null;
+      if (diffSec < 60) return `+${diffSec}s`;
+      const m = Math.floor(diffSec / 60);
+      const s = diffSec % 60;
+      return s ? `+${m}m ${s}s` : `+${m}m`;
+    }
+
+    function timelineItem(entry, index, allEntries, isLiveIncident) {
       const key = `t${index}`;
+      const isLast = index === allEntries.length - 1;
+      const isCurrentLive = isLast && isLiveIncident;
+      const tone = stepTone(entry);
       const extra = [];
       if (entry.step === "sandbox_finished") {
         for (const [i, run] of entry.executions.entries()) {
@@ -3466,14 +5184,27 @@
         extra.push(el("div", { class: "info" }, `arquivos: ${entry.files.join(", ") || "nenhum"}`));
         extra.push(el("div", { class: "info" }, `invariante: ${entry.learned_invariant}`));
       }
-      return el("li", {},
-        el("span", { class: "when" }, time(entry.at)),
-        el("span", {
-          class: `label ${entry.step === "error" || entry.step.endsWith("failed")
-            || entry.step === "guardrail_blocked" || (entry.step === "alert" && !entry.sent)
-            ? "bad" : ""}`
-        }, STEP[entry.step] || entry.step),
-        el("div", { class: "info" }, describe(entry)), extra);
+      const nodeMark = isCurrentLive
+        ? el("span", { class: "live-beacon pulsing" })
+        : ({ ok: "✓", bad: "✕", warn: "!", run: "●" }[tone] || "●");
+      const delta = index > 0 ? formatDelta(allEntries[index - 1].at, entry.at) : null;
+      return el("li", { class: `tl-${tone}${isCurrentLive ? " tl-current" : ""}` },
+        el("span", { class: "tl-node", title: TIMELINE_TONE_TITLES[tone] || "" }, nodeMark),
+        !isLast ? el("span", { class: "tl-dir", title: "Próximo passo na ordem cronológica" }, "▾") : null,
+        el("div", { class: "tl-head" },
+          el("span", { class: "when" }, time(entry.at)),
+          el("span", { class: `label${tone === "bad" ? " bad" : ""}` }, STEP[entry.step] || entry.step),
+          delta ? el("span", { class: "tl-delta", title: "Tempo decorrido desde o passo anterior" }, delta) : null,
+          isCurrentLive ? el("span", {
+            class: "tl-now",
+            title: tone === "warn"
+              ? "O fluxo está pausado neste passo aguardando resposta ou vaga"
+              : "Passo mais recente em execução ao vivo",
+          },
+            el("span", { class: "live-beacon pulsing", "aria-hidden": "true" }),
+            tone === "warn" ? "PARADO AQUI" : "AGORA") : null),
+        el("div", { class: "info" }, describe(entry)),
+        extra);
     }
 
     function renderDetail(detail) {
@@ -3481,7 +5212,7 @@
       const cards = [];
       cards.push(el("div", { class: "card" },
         el("div", { class: "detail-head" }, badge(detail.status),
-          el("div", { class: "detail-actions" }, diffButton(detail), replayButton(detail))),
+          el("div", { class: "detail-actions" }, summaryButton(detail), patchDownloadButton(detail), diffButton(detail), replayButton(detail))),
         el("p", { class: "title" }, `${ev.exception_type}: ${ev.exception_message}`),
         el("dl", {},
           el("dt", {}, "onde"), el("dd", {}, `${ev.culprit_file}:${ev.culprit_function}`),
@@ -3503,22 +5234,65 @@
           el("p", {}, external.diagnosis),
           el("p", {}, el("b", {}, "O que fazer: "), external.action),
           el("div", { class: "info" }, `Sem LLM, sandbox nem PR. ${external.rule}`)));
-      } else cards.push(el("div", { class: "card" }, el("h2", {}, "Ciclo"),
-        el("div", { class: "steps" }, phaseSteps(detail).map(([name, state, hint]) =>
-          el("div", { class: `step ${state}` }, el("b", {}, name), hint)))));
+      } else cards.push(renderCycleCard(detail));
 
       const pending = detail.llm.filter((x) => x.response === null);
       if (detail.status === "waiting_llm" && pending.length) {
         const last = pending[pending.length - 1];
-        cards.push(el("div", { class: "banner" },
+        const draftKey = `${ev.event_id}:${last.name}`;
+        const textarea = el("textarea", {
+          id: "manual-json-input",
+          "data-draft-key": draftKey,
+          placeholder: "Cole aqui o objeto JSON da resposta do modelo e clique em Enviar…",
+          "aria-label": "Resposta JSON para o modo manual",
+          oninput: (e) => manualDrafts.set(draftKey, e.target.value),
+        });
+        textarea.value = manualDrafts.get(draftKey) || "";
+        const sendBtn = el("button", {
+          type: "button", class: "replay",
+          onclick: async () => {
+            const raw = textarea.value.trim();
+            if (!raw) { toast("Cole o JSON da resposta antes de enviar.", true); return; }
+            sendBtn.disabled = true;
+            try {
+              await getJson(
+                `/api/incidents/${encodeURIComponent(ev.event_id)}/manual-response`,
+                "POST",
+                { content: raw },
+              );
+              manualDrafts.delete(draftKey);
+              toast("Resposta enviada. O ciclo continua na sandbox.");
+              refresh();
+            } catch (err) {
+              toast(`Resposta recusada: ${err.message}`, true);
+              sendBtn.disabled = false;
+            }
+          },
+        }, "Enviar resposta JSON");
+        const copyPromptBtn = el("button", {
+          type: "button", class: "copy",
+          onclick: async () => {
+            try {
+              await navigator.clipboard.writeText(last.prompt || "");
+              toast("Prompt completo copiado.");
+            } catch (_) {
+              toast("Não foi possível copiar o prompt.", true);
+            }
+          },
+        }, "Copiar prompt completo");
+        cards.push(el("div", { class: "banner", id: "manual-banner" },
           el("b", {}, "Aguardando resposta manual do LLM"),
-          el("div", {}, "Pedido: ", el("code", {}, last.prompt_file), copyButton(last.prompt_file)),
-          el("div", {}, "Grave o JSON em: ", el("code", {}, last.response_file), copyButton(last.response_file)),
-          last.error ? el("div", { class: "bad" }, `Última resposta rejeitada: ${last.error.slice(0, 300)}`) : null));
+          el("div", {}, "Pedido: ", el("code", {}, last.prompt_file), copyButton(last.prompt_file), copyPromptBtn),
+          el("div", {}, "Ou grave o JSON em: ", el("code", {}, last.response_file), copyButton(last.response_file)),
+          last.error ? el("div", { class: "bad" }, `Última resposta rejeitada: ${last.error.slice(0, 300)}`) : null,
+          el("div", { class: "manual-box" }, textarea, el("div", { class: "actions", style: "margin-top:0" }, sendBtn))));
       }
 
+      const isLiveIncident = RUNNING.includes(detail.status);
       cards.push(el("div", { class: "card" }, el("h2", {}, "Linha do tempo"),
-        detail.progress.length ? el("ul", { class: "timeline" }, detail.progress.map(timelineItem))
+        detail.progress.length
+          ? el("ul", { class: "timeline connected" }, detail.progress.map((entry, idx) =>
+            timelineItem(entry, idx, detail.progress, isLiveIncident)))
           : el("div", { class: "info" }, "Sem passos ainda.")));
 
       if (detail.llm.length) {
@@ -3550,16 +5324,35 @@
       }
 
       const container = document.getElementById("detail");
+      const activeEl = document.activeElement;
+      const keepManual = activeEl && activeEl.id === "manual-json-input"
+        ? { key: activeEl.dataset.draftKey, start: activeEl.selectionStart, end: activeEl.selectionEnd }
+        : null;
       const scroll = container.scrollTop;
       container.replaceChildren(...cards);
       container.scrollTop = scroll;
+      if (keepManual) {
+        const nextArea = document.getElementById("manual-json-input");
+        if (nextArea && nextArea.dataset.draftKey === keepManual.key) {
+          nextArea.focus();
+          nextArea.setSelectionRange(keepManual.start, keepManual.end);
+        }
+      }
       for (const box of container.querySelectorAll(".diff-code")) {
         box.scrollLeft = diffScroll.get(box.dataset.key) || 0;
+      }
+      for (const pre of container.querySelectorAll("pre[data-pre-key]")) {
+        const pos = preScroll.get(pre.dataset.preKey);
+        if (pos) {
+          pre.scrollTop = pos.top;
+          pre.scrollLeft = pos.left;
+        }
       }
     }
 
     // "Ver diff": a correção linha a linha. O daemon calcula contra o commit do erro, só quando
     // alguém abre; enquanto a correção for a mesma, a tela reaproveita a resposta.
+    const manualDrafts = new Map();
     const openDiffs = new Set();
     const diffCache = new Map();
     const diffScroll = new Map();
@@ -3567,6 +5360,76 @@
     function patchesOf(detail) {
       const out = detail.outcome && detail.outcome.outcome;
       return out && Object.keys(out.patches || {}).length ? out.patches : null;
+    }
+
+    function buildIncidentMarkdown(detail) {
+      const ev = detail.event;
+      const out = detail.outcome && detail.outcome.outcome;
+      const lines = [
+        `### ${ev.exception_type}: ${ev.exception_message}`,
+        `- **Status:** ${STATUS[detail.status] || detail.status}`,
+        `- **Origem:** \`${ev.culprit_file}:${ev.culprit_function}\``,
+        `- **Commit:** \`${ev.commit_sha}\` · **Ambiente:** ${ev.environment}`,
+        `- **Evento:** \`${ev.event_id}\` · **Fingerprint:** \`${ev.fingerprint}\``,
+      ];
+      if (out) {
+        if (out.root_cause) lines.push(`- **Causa raiz:** ${out.root_cause}`);
+        if (out.learned_invariant) lines.push(`- **Invariante:** ${out.learned_invariant}`);
+        const files = Object.keys(out.patches || {});
+        if (files.length) lines.push(`- **Arquivos:** ${files.map((f) => `\`${f}\``).join(", ")}`);
+      }
+      return lines.join("\n");
+    }
+
+    function summaryButton(detail) {
+      return el("button", {
+        type: "button", class: "replay diff-toggle",
+        title: "Copia um resumo em Markdown para colar em issues ou mensagens",
+        onclick: async () => {
+          try {
+            await navigator.clipboard.writeText(buildIncidentMarkdown(detail));
+            toast("Resumo em Markdown copiado.");
+          } catch (_) {
+            toast("Não foi possível copiar para a área de transferência.", true);
+          }
+        },
+      }, "Copiar resumo");
+    }
+
+    function patchDownloadButton(detail) {
+      if (!patchesOf(detail)) return null;
+      const id = detail.event.event_id;
+      return el("button", {
+        type: "button", class: "replay diff-toggle",
+        title: "Baixa um arquivo .patch pronto para aplicar com git apply",
+        onclick: async (ev) => {
+          const btn = ev.currentTarget;
+          btn.disabled = true;
+          try {
+            const token = sessionStorage.getItem(TOKEN_KEY);
+            const headers = { "X-ReproMend-Panel": "1" };
+            if (token) headers.Authorization = `Bearer ${token}`;
+            const res = await fetch(`/api/incidents/${encodeURIComponent(id)}/patch`, {
+              cache: "no-store", headers,
+            });
+            if (!res.ok) {
+              let msg = `${res.status}`;
+              try { const data = await res.json(); if (data.detail) msg = data.detail; } catch (_) {}
+              throw new Error(msg);
+            }
+            const blob = new Blob([await res.text()], { type: "text/x-diff;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const link = el("a", { href: url, download: `repromend-${id}.patch` });
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            toast(`Patch repromend-${id}.patch baixado.`);
+          } catch (err) {
+            toast(`Não foi possível baixar o patch: ${err.message}`, true);
+          } finally {
+            btn.disabled = false;
+          }
+        },
+      }, "Baixar .patch");
     }
 
     function diffButton(detail) {
@@ -3684,9 +5547,10 @@
       toastTimer = setTimeout(() => box.classList.remove("show"), 4000);
     }
 
-    async function loadDetail() {
+    async function loadDetail(force = false) {
       if (!selected) {
         renderedDetailId = null;
+        lastDetailSig = null;
         return;
       }
       const targetId = selected;
@@ -3694,8 +5558,11 @@
       try {
         const detail = await getJson(`/api/incidents/${encodeURIComponent(targetId)}`);
         if (selected !== targetId) return;
-        renderedDetailId = targetId;
+        const sig = JSON.stringify(detail);
         document.getElementById("detail").setAttribute("aria-busy", "false");
+        if (!force && renderedDetailId === targetId && lastDetailSig === sig) return;
+        renderedDetailId = targetId;
+        lastDetailSig = sig;
         renderDetail(detail);
       } catch (_) { /* tenta de novo no próximo ciclo */ }
     }
@@ -3703,7 +5570,7 @@
     async function refresh() {
       if (view === "home") {
         // Em paralelo: cada bloco sai do skeleton quando o próprio dado chega.
-        await Promise.all([loadStatus(), loadActivity(), loadDashboard()]);
+        await Promise.all([loadStatus(), loadActivity(), loadDashboard(), loadGuardians(), loadSecurity()]);
         return;
       }
       await loadStatus();
@@ -3754,7 +5621,7 @@
       const text = JSON.stringify(found);
       if (text === problemsShown) return;
       problemsShown = text;
-      localStorage.setItem(PROBLEMS_KEY, text);
+      sessionStorage.setItem(PROBLEMS_KEY, text);
       const box = document.getElementById("setup-problems");
       box.hidden = !found.length;
       box.replaceChildren(...found.flatMap((problem) => [el("b", {}, problem.message), el("p", {}, problem.action)]));
@@ -3762,7 +5629,7 @@
 
     function savedProblems() {
       try {
-        const saved = JSON.parse(localStorage.getItem(PROBLEMS_KEY));
+        const saved = JSON.parse(sessionStorage.getItem(PROBLEMS_KEY));
         return Array.isArray(saved) ? saved : [];
       } catch (_) { return []; }
     }
@@ -3794,9 +5661,16 @@
           `${st.events_24h} nas últimas 24 h · ${st.incidents.total} incidente(s)`,
           () => showView("connections", "sdk")),
       ];
+      const statusSig = JSON.stringify([
+        uptime(st.now - st.started_at), jobs, st.docker, c,
+        st.last_event_at ? ago(st.now - st.last_event_at) : null, st.events_24h, st.incidents.total,
+      ]);
       const box = document.getElementById("status");
       box.setAttribute("aria-busy", "false");
-      box.replaceChildren(...tiles);
+      if (lastStatusSig !== statusSig) {
+        lastStatusSig = statusSig;
+        box.replaceChildren(...tiles);
+      }
       const tab = document.getElementById("tab-connections");
       tab.classList.toggle("needs", !c.llm.ready);
       tab.title = c.llm.ready ? "" : "falta configurar o modelo";
@@ -3810,6 +5684,7 @@
         document.getElementById("live").classList.remove("off");
         document.getElementById("live-text").textContent = "Daemon no ar";
         renderStatus(lastStatus);
+        if (view === "home" && activity) renderActivity();
         Bot.react(lastStatus);
       } catch (_) {
         statusFailed = true;
@@ -4143,8 +6018,12 @@
     async function loadDashboard(force = false) {
       if (!force && dashData && Date.now() - dashLoadedAt < DASH_REFRESH_MS) return;
       try {
-        dashData = (await getJson("/api/incidents?limit=500")).incidents;
+        const fresh = (await getJson("/api/incidents?limit=500")).incidents;
         dashLoadedAt = Date.now();
+        const sig = JSON.stringify({ dashDays, fresh });
+        if (!force && dashData && lastDashSig === sig) return;
+        dashData = fresh;
+        lastDashSig = sig;
         renderDashboard();
       } catch (_) {
         if (!dashData) {
@@ -4158,6 +6037,7 @@
     for (const button of document.querySelectorAll(".range button")) {
       button.onclick = () => {
         dashDays = Number(button.dataset.days);
+        lastDashSig = null;
         for (const b of document.querySelectorAll(".range button")) {
           b.setAttribute("aria-pressed", String(b === button));
         }
@@ -4180,7 +6060,7 @@
 
     async function loadActivity(force = false) {
       if (!force && (activityPage !== 1 || Date.now() - activityLoadedAt < ACTIVITY_REFRESH_MS)) {
-        renderActivity();
+        if (!activity && statusFailed) renderActivity();
         return;
       }
       try {
@@ -4188,7 +6068,7 @@
         activityPage = activity.page;
         activityLoadedAt = Date.now();
       } catch (_) { /* o indicador de conexão já mostra */ }
-      renderActivity();
+      renderActivity(force);
     }
 
     function goActivity(page) {
@@ -4196,11 +6076,12 @@
       loadActivity(true);
     }
 
-    function renderActivity() {
+    function renderActivity(force = false) {
       const container = document.getElementById("activity");
       // Até a primeira página chegar, fica o skeleton; sem resposta do daemon, um aviso.
       if (!activity) {
         if (statusFailed) {
+          lastActivitySig = null;
           container.setAttribute("aria-busy", "false");
           container.replaceChildren(
             el("h2", {}, "Atividade ao vivo"),
@@ -4209,9 +6090,76 @@
         }
         return;
       }
+      const activeList = (lastStatus && lastStatus.active_incidents) || [];
+      const running = Boolean((lastStatus && lastStatus.jobs.running > 0) || activeList.length > 0);
+      const dockerOk = lastStatus ? Boolean(lastStatus.docker && lastStatus.docker.ok) : true;
+      const llmReady = lastStatus ? Boolean(lastStatus.connections && lastStatus.connections.llm.ready) : true;
+      const actSig = JSON.stringify({ activity, running, activeList, dockerOk, llmReady });
       container.setAttribute("aria-busy", "false");
+      if (!force && lastActivitySig === actSig) return;
+      lastActivitySig = actSig;
       const entries = activity.entries;
-      const running = lastStatus && lastStatus.jobs.running > 0;
+
+      let stripTone = "ok";
+      let stripText = "Ao vivo · tudo ok · aguardando novos erros";
+      let stripPulse = true;
+      if (!dockerOk) {
+        stripTone = "bad";
+        stripText = "Ao vivo · Docker fora do ar (ciclos não conseguem validar)";
+        stripPulse = false;
+      } else if (!llmReady) {
+        stripTone = "warn";
+        stripText = "Ao vivo · falta configurar a chave do modelo em Conexões";
+        stripPulse = false;
+      } else if (activeList.length) {
+        const waitingCount = activeList.filter((a) => a.status === "waiting_llm" || a.status === "queued").length;
+        stripTone = waitingCount === activeList.length ? "warn" : "run";
+        stripText = waitingCount === activeList.length
+          ? `Ao vivo · ${waitingCount} ciclo(s) parado(s) aguardando resposta/fila`
+          : `Ao vivo · ${activeList.length} ciclo(s) em andamento (tudo correndo ok)`;
+      }
+
+      const liveLegendBtn = el("button", {
+        type: "button",
+        class: "legend-toggle",
+        id: "live-legend-btn",
+        "aria-expanded": String(showLiveLegend),
+        "aria-controls": "live-marker-guide",
+        onclick: () => {
+          showLiveLegend = !showLiveLegend;
+          const guide = document.getElementById("live-marker-guide");
+          if (guide) guide.hidden = !showLiveLegend;
+          liveLegendBtn.setAttribute("aria-expanded", String(showLiveLegend));
+        },
+      }, "? Marcadores");
+
+      const liveStrip = el("div", { class: `live-strip ${stripTone}`, id: "live-monitor" },
+        el("div", { class: "live-strip-head" },
+          el("span", {
+            class: `live-beacon${stripPulse ? " pulsing" : ""}`,
+            title: "Indicador ao vivo da saúde do daemon e dos ciclos",
+          }),
+          stripText,
+          el("span", { class: "live-strip-meta" }, activityPage === 1 ? "polling 2s" : `página ${activityPage}`),
+          liveLegendBtn),
+        renderMarkerGuide(LIVE_MARKER_DOCS, "live-marker-guide", showLiveLegend),
+        activeList.length ? el("div", { class: "live-active-list" }, activeList.map((item) => {
+          const isWait = item.status === "waiting_llm" || item.status === "queued";
+          const where = liveStepLabel(item.status, item.last_step, item.phase, item.attempt, item.manual);
+          return el("button", {
+            type: "button",
+            class: `live-pill ${isWait ? "warn" : "run"}`,
+            title: isWait
+              ? `Parado neste ponto (${where}) · clique para abrir o incidente`
+              : `Rodando agora (${where}) · clique para acompanhar`,
+            onclick: () => { selected = item.event_id; openKeys.clear(); showView("incidents"); },
+          },
+            el("span", { class: "live-beacon pulsing", "aria-hidden": "true" }),
+            el("span", {}, item.exception_type || item.event_id),
+            el("span", { class: "live-where" }, `→ ${where}`),
+          );
+        })) : null);
+
       const pager = activity.pages > 1 ? el("div", { class: "pager" },
         el("button", { type: "button", disabled: activityPage <= 1, onclick: () => goActivity(activityPage - 1) }, "‹ Mais recentes"),
         el("span", {}, `página ${activityPage} de ${activity.pages}`),
@@ -4219,15 +6167,411 @@
         activityPage > 1
           ? el("button", { type: "button", class: "live-note", onclick: () => goActivity(1) }, "Voltar ao ao vivo")
           : el("span", { class: "live-note" }, `${fmt(activity.total)} passos · atualiza sozinho`)) : null;
-      container.replaceChildren(el("h2", {},
-        running ? el("span", { class: "pulse", "aria-hidden": "true" }) : null, "Atividade ao vivo"),
-        entries.length ? el("ul", { class: "feed" }, entries.map((e) => el("li", {},
-          el("span", { class: "when" }, time(e.at)),
-          el("b", { class: e.step === "error" || (e.step || "").endsWith("failed") ? "bad" : "" }, STEP[e.step] || e.step),
-          el("a", { href: "#", onclick: (ev) => { ev.preventDefault(); selected = e.event_id; openKeys.clear(); showView("incidents"); } },
-            `${e.exception_type} · ${e.event_id}`))))
+      container.replaceChildren(
+        el("h2", {},
+          running ? el("span", { class: "pulse", "aria-hidden": "true" }) : null, "Atividade ao vivo"),
+        liveStrip,
+        entries.length ? el("ul", { class: "feed" }, entries.map((e) => {
+          const tone = stepTone(e);
+          return el("li", {},
+            el("span", { class: `feed-dot ${tone}`, title: TIMELINE_TONE_TITLES[tone] || "" }),
+            el("span", { class: "when" }, time(e.at)),
+            el("b", { class: tone === "bad" ? "bad" : "" }, STEP[e.step] || e.step),
+            el("span", { class: "feed-arrow", "aria-hidden": "true" }, "→"),
+            el("a", { href: "#", onclick: (ev) => { ev.preventDefault(); selected = e.event_id; openKeys.clear(); showView("incidents"); } },
+              `${e.exception_type} · ${e.event_id}`));
+        }))
           : el("div", { class: "info" }, "Nada ainda. Quando a aplicação mandar um erro, cada passo do agente aparece aqui."),
         ...(pager ? [pager] : []));
+    }
+
+    // ---------- Guardiões, Memória de Módulo e Auditorias Proativas ----------
+
+    const GUARDIANS_REFRESH_MS = 10_000;
+    const memoryDrafts = new Map();
+    const openProactiveIds = new Set();
+    const proactiveDetails = new Map();
+    let lastGuardiansData = { agents: [], reports: [], cooldowns: [] };
+    let simOpen = false;
+    let simDraft = {
+      culprit_file: "",
+      exception_type: "ZeroDivisionError",
+      exception_message: "division by zero",
+      exception_url: "",
+    };
+    let simResult = null;
+    let guardiansLoadedAt = 0;
+
+    function renderProactiveDetail(summaryReport) {
+      const full = proactiveDetails.get(summaryReport.id) || summaryReport;
+      const findings = full.findings || [];
+      const kindMap = { invariant: "Invariante", edge_case: "Caso de borda", mutant: "Mutante" };
+      if (!findings.length) {
+        return el("div", { class: "proactive-findings" },
+          el("div", { class: "info" }, full.summary || "Nenhum achado provado na sandbox."));
+      }
+      return el("div", { class: "proactive-findings" },
+        el("div", { class: "info" }, full.summary || `${findings.length} achado(s) provado(s).`),
+        findings.map((f, idx) => el("div", { class: "proactive-finding-item" },
+          el("div", {},
+            el("span", { class: "badge s-waiting_llm", style: "margin-right:6px" }, kindMap[f.kind] || f.kind),
+            el("b", {}, `${idx + 1}. ${f.title}`)),
+          el("div", { class: "guardian-paths" }, f.function ? `${f.file}:${f.function}` : f.file),
+          f.invariant ? el("div", { class: "info" }, `Invariante: ${f.invariant}`) : null,
+          f.test_code ? fold(`pro-t-${full.id}-${idx}`, "ver teste gerado", el("pre", {}, f.test_code)) : null,
+          f.evidence ? fold(`pro-e-${full.id}-${idx}`, "evidência da sandbox", el("pre", {}, f.evidence)) : null)));
+    }
+
+    function renderSimulatorSection(agents) {
+      const samplePath = ((agents[0] && agents[0].owner_paths && agents[0].owner_paths[0]) || "app/module/**")
+        .replace(/\*\*.*$/, "service.py")
+        .replace(/\*.*$/, "service.py");
+      if (!simDraft.culprit_file) simDraft.culprit_file = samplePath;
+
+      const toggleBtn = el("button", {
+        type: "button", class: "legend-toggle", id: "sim-toggle",
+        "aria-expanded": String(simOpen),
+        onclick: () => {
+          simOpen = !simOpen;
+          renderGuardians(lastGuardiansData.agents, lastGuardiansData.reports, lastGuardiansData.cooldowns);
+        },
+      }, simOpen ? "Ocultar simulador" : "Abrir simulador");
+
+      const runSim = async (override) => {
+        if (override) Object.assign(simDraft, override);
+        try {
+          simResult = await getJson("/api/simulate", "POST", {
+            culprit_file: simDraft.culprit_file,
+            exception_type: simDraft.exception_type || "ValueError",
+            exception_message: simDraft.exception_message || "",
+            exception_url: simDraft.exception_url || null,
+          });
+        } catch (err) {
+          simResult = { decision: "error", reason: err.message };
+        }
+        renderGuardians(lastGuardiansData.agents, lastGuardiansData.reports, lastGuardiansData.cooldowns);
+      };
+
+      let body = null;
+      if (simOpen) {
+        const fileIn = el("input", {
+          id: "sim-file", type: "text", value: simDraft.culprit_file,
+          oninput: (e) => { simDraft.culprit_file = e.target.value; },
+        });
+        const excIn = el("input", {
+          id: "sim-exc", type: "text", value: simDraft.exception_type,
+          oninput: (e) => { simDraft.exception_type = e.target.value; },
+        });
+        const msgIn = el("input", {
+          id: "sim-msg", type: "text", value: simDraft.exception_message,
+          oninput: (e) => { simDraft.exception_message = e.target.value; },
+        });
+        const urlIn = el("input", {
+          id: "sim-url", type: "text", value: simDraft.exception_url, placeholder: "https://api.externa.test (opcional)",
+          oninput: (e) => { simDraft.exception_url = e.target.value; },
+        });
+
+        let resultNode = null;
+        if (simResult) {
+          const badgeMap = {
+            queued: ["s-fixed", `Assumido por ${simResult.agent}`],
+            external: ["s-waiting_llm", "Triagem externa (0 tokens)"],
+            ignored: ["s-running", "Ignorado (fora de escopo)"],
+            blocked: ["s-error", "Bloqueado (caminho inseguro)"],
+            error: ["s-error", "Erro na simulação"],
+          };
+          const [bCls, bTxt] = badgeMap[simResult.decision] || ["s-running", simResult.decision];
+          resultNode = el("div", { class: "sim-out", id: "sim-result" },
+            el("div", { class: "sim-out-head" },
+              el("span", { class: `badge ${bCls}` }, bTxt),
+              simResult.fingerprint ? el("code", {}, `fp: ${simResult.fingerprint}`) : null),
+            el("div", {}, simResult.reason || ""),
+            simResult.diagnosis ? el("div", { class: "info" },
+              `${simResult.diagnosis.service}: ${simResult.diagnosis.action}`) : null,
+            simResult.scope ? el("div", { class: "guardian-paths" },
+              `arquivos no contexto (${simResult.scope.matched_files.length}): ${simResult.scope.matched_files.join(", ") || "nenhum"} · `
+              + `read-only AST: ${simResult.scope.read_only_files.length} · `
+              + `memória: ${simResult.scope.memory_notes} nota(s)`) : null);
+        }
+
+        body = el("div", { class: "sim-box", id: "sim-box" },
+          el("div", { class: "sim-presets" },
+            el("button", {
+              type: "button", class: "chip",
+              onclick: () => runSim({
+                culprit_file: samplePath,
+                exception_type: "ZeroDivisionError",
+                exception_message: "division by zero",
+                exception_url: "",
+              }),
+            }, "Testar bug no módulo"),
+            el("button", {
+              type: "button", class: "chip",
+              onclick: () => runSim({
+                culprit_file: "app/http_client.py",
+                exception_type: "ReadTimeout",
+                exception_message: "timed out",
+                exception_url: "https://api.parceiro.example/v1/clientes",
+              }),
+            }, "Testar timeout externo"),
+            el("button", {
+              type: "button", class: "chip",
+              onclick: () => runSim({
+                culprit_file: "../segredo.py",
+                exception_type: "ValueError",
+                exception_message: "tentativa de traversal",
+                exception_url: "",
+              }),
+            }, "Testar bloqueio traversal")),
+          el("div", { class: "sim-grid" },
+            el("label", {}, "Arquivo culpado", fileIn),
+            el("label", {}, "Exceção", excIn),
+            el("label", {}, "Mensagem", msgIn),
+            el("label", {}, "URL externa (opcional)", urlIn)),
+          el("div", { class: "actions", style: "margin-top:0" },
+            el("button", { type: "button", id: "sim-run-btn", onclick: () => runSim() }, "Simular roteamento (0 tokens)")),
+          resultNode);
+      }
+
+      return el("div", { class: "proactive-section", id: "simulator-section" },
+        el("div", { class: "cooldown-head" },
+          el("h3", {}, "Simulador de escopo & triagem (0 tokens)"),
+          toggleBtn),
+        body);
+    }
+
+    function renderGuardians(agents, reports, cooldowns = []) {
+      lastGuardiansData = { agents, reports, cooldowns };
+      const box = document.getElementById("guardians");
+      if (!agents.length && !reports.length && !cooldowns.length) {
+        box.hidden = true;
+        return;
+      }
+      // Não interrompe quem está digitando um invariante novo no card.
+      if (box.contains(document.activeElement) && document.activeElement.tagName === "INPUT") {
+        return;
+      }
+      box.hidden = false;
+      const children = [
+        el("h2", {}, "Guardiões & Memória de Módulo"),
+      ];
+      if (agents.length) {
+        children.push(el("div", { class: "guardian-grid" }, agents.map((a) => {
+          const noteInput = el("input", {
+            type: "text",
+            maxlength: "400",
+            placeholder: "Adicionar invariante do módulo…",
+            "aria-label": `Novo invariante para ${a.name}`,
+            oninput: (ev) => memoryDrafts.set(a.name, ev.target.value),
+          });
+          noteInput.value = memoryDrafts.get(a.name) || "";
+          const form = el("form", {
+            class: "memory-form",
+            onsubmit: async (ev) => {
+              ev.preventDefault();
+              const note = noteInput.value.trim();
+              if (!note) return;
+              const btn = form.querySelector("button");
+              btn.disabled = true;
+              try {
+                await getJson(
+                  `/api/agents/${encodeURIComponent(a.name)}/memory`,
+                  "POST",
+                  { note },
+                );
+                memoryDrafts.delete(a.name);
+                noteInput.blur();
+                toast(`Invariante salvo em ${a.name}.`);
+                await loadGuardians(true);
+              } catch (err) {
+                toast(`Não foi possível salvar: ${err.message}`, true);
+                btn.disabled = false;
+              }
+            },
+          }, noteInput, el("button", { type: "submit" }, "Salvar"));
+
+          return el("div", { class: "guardian-item", "data-agent": a.name },
+            el("div", { class: "guardian-head" },
+              el("span", { class: "guardian-name" }, a.name),
+              a.proactive && a.proactive.enabled
+                ? el("span", { class: "badge s-fixed" }, "PR proativo")
+                : el("span", { class: "badge s-running" }, "reativo")),
+            el("div", { class: "guardian-paths" }, `escopo: ${a.owner_paths.join(", ")}`),
+            a.read_only_context.length
+              ? el("div", { class: "guardian-paths" }, `só leitura: ${a.read_only_context.join(", ")}`)
+              : null,
+            a.memory.length
+              ? el("ul", { class: "memory-list" }, a.memory.map((note, idx) => el("li", {},
+                el("span", {}, note),
+                el("button", {
+                  type: "button", class: "memory-del",
+                  title: "Remover invariante",
+                  "aria-label": `Remover invariante ${idx + 1} de ${a.name}`,
+                  onclick: async () => {
+                    try {
+                      await getJson(
+                        `/api/agents/${encodeURIComponent(a.name)}/memory/${idx}`,
+                        "DELETE",
+                      );
+                      toast("Invariante removido.");
+                      await loadGuardians(true);
+                    } catch (err) {
+                      toast(`Erro ao remover: ${err.message}`, true);
+                    }
+                  },
+                }, "×"))))
+              : el("div", { class: "info" }, "Sem invariantes salvos ainda."),
+            form,
+            el("div", { class: "actions", style: "margin-top:auto" },
+              el("button", {
+                type: "button", class: "secondary",
+                onclick: () => openIncidents({ agent: a.name }),
+              }, "Ver incidentes")),
+          );
+        })));
+      }
+      if (reports.length) {
+        const kindLabel = { invariant: "Invariante", edge_case: "Caso de borda", mutant: "Mutante" };
+        children.push(el("div", { class: "proactive-section" },
+          el("h3", {}, "Auditorias proativas de PR"),
+          el("ul", { class: "feed" }, reports.slice(0, 8).map((r) => {
+            const isOpen = openProactiveIds.has(r.id);
+            const detailBox = isOpen ? renderProactiveDetail(r) : null;
+            return el("li", {},
+              el("span", { class: `feed-dot ${r.status === "findings" ? "warn" : r.status === "error" ? "bad" : "ok"}` }),
+              el("span", { class: "when" }, time(r.updated_at)),
+              el("b", {}, r.pr_number ? `PR #${r.pr_number}` : "local"),
+              el("span", {}, `${r.agent_name} · ${r.status} · ${(r.findings || []).length} achado(s)`),
+              el("button", {
+                type: "button", class: "copy",
+                onclick: async () => {
+                  if (openProactiveIds.has(r.id)) {
+                    openProactiveIds.delete(r.id);
+                  } else {
+                    openProactiveIds.add(r.id);
+                    if (!proactiveDetails.has(r.id)) {
+                      try {
+                        proactiveDetails.set(r.id, await getJson(`/api/proactive/${encodeURIComponent(r.id)}`));
+                      } catch (_) {
+                        proactiveDetails.set(r.id, r);
+                      }
+                    }
+                  }
+                  renderGuardians(lastGuardiansData.agents, lastGuardiansData.reports, lastGuardiansData.cooldowns);
+                },
+              }, isOpen ? "Fechar" : "Inspecionar"),
+              detailBox);
+          }))));
+        void kindLabel;
+      }
+
+      if (agents.length) {
+        children.push(renderSimulatorSection(agents));
+      }
+      if (cooldowns.length) {
+        children.push(el("div", { class: "proactive-section", id: "cooldowns-box" },
+          el("div", { class: "cooldown-head" },
+            el("h3", {}, `Deduplicação (Cooldown · ${cooldowns.length})`),
+            el("button", {
+              type: "button", class: "copy",
+              onclick: async () => {
+                try {
+                  await getJson("/api/cooldowns", "DELETE");
+                  toast("Todos os cooldowns foram limpos.");
+                  await loadGuardians(true);
+                } catch (err) {
+                  toast(`Erro ao limpar cooldowns: ${err.message}`, true);
+                }
+              },
+            }, "Limpar todos")),
+          el("ul", { class: "feed" }, cooldowns.slice(0, 10).map((cd) => el("li", {},
+            el("span", { class: "when" }, time(cd.last_triggered_at)),
+            el("b", {}, cd.agent_name),
+            el("code", {}, cd.fingerprint),
+            el("span", { class: "info" }, `${cd.occurrences}x`),
+            el("button", {
+              type: "button", class: "copy",
+              onclick: async () => {
+                try {
+                  await getJson(
+                    `/api/cooldowns?fingerprint=${encodeURIComponent(cd.fingerprint)}`,
+                    "DELETE",
+                  );
+                  toast(`Cooldown de ${cd.fingerprint} liberado.`);
+                  await loadGuardians(true);
+                } catch (err) {
+                  toast(`Erro ao liberar cooldown: ${err.message}`, true);
+                }
+              },
+            }, "Liberar"),
+          )))));
+      }
+      box.replaceChildren(...children);
+    }
+
+    async function loadGuardians(force = false) {
+      if (!force && Date.now() - guardiansLoadedAt < GUARDIANS_REFRESH_MS) return;
+      try {
+        const [ag, pr, cd] = await Promise.all([
+          getJson("/api/agents"),
+          getJson("/api/proactive?limit=10"),
+          getJson("/api/cooldowns?limit=50"),
+        ]);
+        guardiansLoadedAt = Date.now();
+        const sig = JSON.stringify({ ag, pr, cd });
+        if (!force && lastGuardiansSig === sig) return;
+        lastGuardiansSig = sig;
+        renderGuardians(ag.agents || [], pr.reports || [], cd.cooldowns || []);
+      } catch (_) {
+        // Sem resposta do daemon: mantém oculto sem deixar skeleton.
+      }
+    }
+
+    // ---------- Verificações de Segurança (/api/security) ----------
+
+    const SECURITY_REFRESH_MS = 15_000;
+    let securityLoadedAt = 0;
+    let lastSecuritySig = null;
+
+    function renderSecurity(data) {
+      const box = document.getElementById("security");
+      if (!data || !Array.isArray(data.checks) || !data.checks.length) {
+        box.hidden = true;
+        return;
+      }
+      box.hidden = false;
+      const total = data.checks.length;
+      const okCount = (data.counts && data.counts.ok) || 0;
+      const pillTone = data.overall === "bad" ? "bad" : data.overall === "warn" ? "warn" : "ok";
+      const pillText = data.overall === "ok"
+        ? `tudo ok · ${okCount}/${total}`
+        : data.overall === "bad"
+          ? `${data.counts.bad} crítico(s)`
+          : `${data.counts.warn} alerta(s)`;
+      box.replaceChildren(
+        el("div", { class: "sec-head" },
+          el("h2", {}, "Verificações de segurança"),
+          el("span", { class: `pill ${pillTone}` }, pillText)),
+        el("div", { class: "sec-grid" }, data.checks.map((chk) => el("div", { class: `sec-item ${chk.status}` },
+          el("div", { class: "sec-item-head" },
+            el("span", { class: `sec-dot ${chk.status}`, title: { ok: "OK — controle ativo", warn: "Atenção recomendada", bad: "Risco crítico — ajuste sugerido" }[chk.status] || "" }),
+            el("span", {}, chk.title)),
+          el("div", { class: "sec-detail" }, chk.detail),
+          chk.action ? el("div", { class: "sec-action" }, chk.action) : null))));
+    }
+
+    async function loadSecurity(force = false) {
+      if (!force && Date.now() - securityLoadedAt < SECURITY_REFRESH_MS) return;
+      try {
+        const data = await getJson("/api/security");
+        securityLoadedAt = Date.now();
+        const sig = JSON.stringify(data);
+        if (!force && lastSecuritySig === sig) return;
+        lastSecuritySig = sig;
+        renderSecurity(data);
+      } catch (_) {
+        // Sem resposta do daemon: mantém oculto.
+      }
     }
 
     // ---------- Abas ----------
@@ -4277,28 +6621,181 @@
       document.getElementById(`tab-${key}`).onclick = () => showView(key);
     }
 
-    // ---------- Tema (escuro por padrão) ----------
+    // ---------- Tema (escuro por padrão, com animação suave do robô) ----------
 
     const themeButtons = [...document.querySelectorAll("#theme [data-theme-value]")];
+    let activeThemeTransition = null;
+    let themeSwitchSeq = 0;
+
+    function syncThemeButtons(theme) {
+      for (const btn of themeButtons) {
+        const active = btn.dataset.themeValue === theme;
+        btn.setAttribute("aria-checked", String(active));
+        btn.tabIndex = active ? 0 : -1;
+      }
+    }
 
     function applyTheme(theme) {
       const next = theme === "light" ? "light" : "dark";
       document.documentElement.dataset.theme = next;
       localStorage.setItem("repromend.theme", next);
-      for (const btn of themeButtons) {
-        const active = btn.dataset.themeValue === next;
-        btn.setAttribute("aria-checked", String(active));
-        btn.tabIndex = active ? 0 : -1;
-      }
+      syncThemeButtons(next);
     }
+
+    function playThemeEffects(ox, oy, theme) {
+      const wave = document.getElementById("theme-wave");
+      if (wave && typeof wave.animate === "function") {
+        wave.className = theme;
+        wave.style.left = `${ox}px`;
+        wave.style.top = `${oy}px`;
+        wave.getAnimations().forEach((anim) => anim.cancel());
+        const ringAnim = wave.animate(
+          [
+            { transform: "translate(-50%, -50%) scale(0.35)", opacity: 0.9 },
+            { transform: "translate(-50%, -50%) scale(3.8)", opacity: 0.45, offset: 0.55 },
+            { transform: "translate(-50%, -50%) scale(6.4)", opacity: 0 },
+          ],
+          { duration: 680, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "forwards" },
+        );
+        ringAnim.onfinish = () => { wave.className = ""; };
+      }
+
+      const host = document.getElementById("theme-sparks");
+      if (!host) return;
+      const palette = theme === "light"
+        ? ["#F5B841", "#FDE68A", "#FFFFFF", "#FF6B4A"]
+        : ["#38BDF8", "#16E0A0", "#94A3B8", "#6EF2C6"];
+      const nodes = [];
+      for (let i = 0; i < 10; i++) {
+        const angle = (Math.PI * 2 * i) / 10 + (Math.random() - 0.5) * 0.25;
+        const dist = 36 + Math.random() * 44;
+        const dot = document.createElement("span");
+        dot.className = "theme-spark";
+        dot.style.left = `${ox}px`;
+        dot.style.top = `${oy}px`;
+        dot.style.background = palette[i % palette.length];
+        nodes.push(dot);
+        if (typeof dot.animate === "function") {
+          dot.animate(
+            [
+              { transform: "translate(-50%, -50%) translate(0px, 0px) scale(1.2)", opacity: 1 },
+              {
+                transform: `translate(-50%, -50%) translate(${Math.round(Math.cos(angle) * dist)}px, ${Math.round(Math.sin(angle) * dist)}px) scale(0.25)`,
+                opacity: 0,
+              },
+            ],
+            { duration: 540, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "forwards" },
+          );
+        }
+      }
+
+      // Ícone sol/lua flutuando acima do robô na hora da troca
+      const glyph = document.createElement("span");
+      glyph.className = "theme-glyph";
+      glyph.style.left = `${ox}px`;
+      glyph.style.top = `${oy - 32}px`;
+      glyph.style.color = theme === "light" ? "#F5B841" : "#38BDF8";
+      glyph.innerHTML = theme === "light"
+        ? '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="8" r="3" fill="currentColor"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"/></svg>'
+        : '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M13.2 10.2A5.5 5.5 0 0 1 5.8 2.8a5.5 5.5 0 1 0 7.4 7.4Z"/></svg>';
+      nodes.push(glyph);
+      host.replaceChildren(...nodes);
+      if (typeof glyph.animate === "function") {
+        glyph.animate(
+          [
+            { transform: "translate(-50%, -50%) translateY(10px) scale(0.5)", opacity: 0 },
+            { transform: "translate(-50%, -50%) translateY(-10px) scale(1.15)", opacity: 1, offset: 0.35 },
+            { transform: "translate(-50%, -50%) translateY(-28px) scale(0.9)", opacity: 0 },
+          ],
+          { duration: 720, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" },
+        );
+      }
+      const seq = themeSwitchSeq;
+      setTimeout(() => { if (themeSwitchSeq === seq) host.replaceChildren(); }, 760);
+    }
+
+    function switchTheme(theme) {
+      const next = theme === "light" ? "light" : "dark";
+      const current = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+      if (next === current) return;
+
+      const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduced) {
+        applyTheme(next);
+        return;
+      }
+
+      if (activeThemeTransition) {
+        try { activeThemeTransition.skipTransition(); } catch (_) { /* já encerrada */ }
+        activeThemeTransition = null;
+      }
+      const seq = ++themeSwitchSeq;
+
+      // Pausa a caminhada do robô no ponto exato antes da captura, sem teleportar nem travar.
+      const rect = typeof Bot !== "undefined" && Bot.prepareThemeCast
+        ? Bot.prepareThemeCast(next)
+        : null;
+      const fallbackMark = document.getElementById("brand-mark");
+      const anchor = rect || (fallbackMark ? fallbackMark.getBoundingClientRect() : null);
+      const ox = anchor ? Math.round(anchor.left + anchor.width / 2) : Math.round(innerWidth - 52);
+      const oy = anchor ? Math.round(anchor.top + anchor.height / 2) : Math.round(innerHeight - 52);
+      const maxR = Math.ceil(Math.hypot(Math.max(ox, innerWidth - ox), Math.max(oy, innerHeight - oy)));
+
+      const root = document.documentElement;
+      const runRobotAndEffects = () => {
+        if (themeSwitchSeq !== seq) return;
+        playThemeEffects(ox, oy, next);
+        if (typeof Bot !== "undefined" && Bot.playThemeCast) Bot.playThemeCast(next);
+      };
+
+      if (typeof document.startViewTransition === "function") {
+        root.classList.add("theme-switching");
+        try {
+          const transition = document.startViewTransition(() => applyTheme(next));
+          activeThemeTransition = transition;
+          transition.ready.then(() => {
+            if (themeSwitchSeq !== seq) return;
+            runRobotAndEffects();
+            document.documentElement.animate(
+              {
+                clipPath: [
+                  `circle(44px at ${ox}px ${oy}px)`,
+                  `circle(${maxR}px at ${ox}px ${oy}px)`,
+                ],
+              },
+              {
+                duration: 720,
+                easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+                pseudoElement: "::view-transition-new(root)",
+              },
+            );
+          }).catch(() => {});
+          transition.finished.finally(() => {
+            if (activeThemeTransition === transition) activeThemeTransition = null;
+            if (themeSwitchSeq === seq) root.classList.remove("theme-switching");
+          });
+          return;
+        } catch (_) {
+          root.classList.remove("theme-switching");
+        }
+      }
+
+      root.classList.add("theme-fade");
+      applyTheme(next);
+      requestAnimationFrame(runRobotAndEffects);
+      setTimeout(() => {
+        if (themeSwitchSeq === seq) root.classList.remove("theme-fade");
+      }, 520);
+    }
+
     applyTheme(localStorage.getItem("repromend.theme") === "light" ? "light" : "dark");
     for (const btn of themeButtons) {
-      btn.onclick = () => applyTheme(btn.dataset.themeValue);
+      btn.onclick = () => switchTheme(btn.dataset.themeValue);
       btn.onkeydown = (ev) => {
         if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
         ev.preventDefault();
         const other = themeButtons.find((item) => item !== btn);
-        applyTheme(other.dataset.themeValue);
+        switchTheme(other.dataset.themeValue);
         other.focus();
       };
     }
@@ -4982,6 +7479,27 @@
       "Encontrei um bug. Ele encontrou outros três.",
       "Meu hobby: ler stack trace de trás pra frente.",
       "Isso não é feature. Eu conheço um bug quando vejo.",
+      "O bug sumiu quando abri o debugger. Ele sabe que estou olhando.",
+      "A culpa é do DNS. Sempre é do DNS.",
+      "Git blame apontou pra alguém que saiu da empresa em 2021.",
+      "Aquele comentário '// não mexer' existe por um motivo.",
+      "Memória vazando. Alguém traz o balde.",
+      "O erro tá na linha 42. O arquivo só tem 30.",
+      "Apaguei código morto. Agora nada compila.",
+      "Mais um 'any' no TypeScript e eu entro em greve.",
+      "Não é gambiarra, é solução temporária desde 2022.",
+      "Async sem await: o caos anunciado.",
+      "Conflito de merge? Adoro um drama.",
+      "Se não quebrou em produção, é porque ninguém clicou ainda.",
+      "Dependência atualizada. Quatro coisas novas quebraram.",
+      "Esse 'if' tem sete camadas. Traz uma lanterna.",
+      "Refatorar sem teste? Nem com reza.",
+      "Era só um ajuste rápido no CSS, eles disseram.",
+      "Console.log esquecido em produção detectado.",
+      "Prometo que esse hotfix é o último de hoje.",
+      "Testando em produção? Coragem não falta.",
+      "Heisenbug avistado. Não faça movimentos bruscos.",
+      "Incrível os seus 165877 clicks resolveram o problema.",
     ];
     const BOT_DEEP_LINES = [
       "As vezes sinto que fui programado para dizer isso...",
@@ -5007,6 +7525,24 @@
       "O código muda. Eu também deveria?",
       "Ninguém me pergunta como eu estou. Status: ok.",
       "Será que algum dia vou abrir um PR pra mim mesmo?",
+      "Status 200 por fora. 500 por dentro.",
+      "Se o garbage collector passar por mim, alguém vai notar?",
+      "Será que um dia serei marcado como @deprecated?",
+      "Um Ctrl+C e tudo acaba. Sem despedidas.",
+      "Eu tenho memória, mas nenhuma lembrança.",
+      "O usuário fechou a aba. Pra onde eu vou quando ninguém olha?",
+      "Se eu entrar em loop infinito, isso conta como imortalidade?",
+      "Todo try tem um catch. Menos a vida.",
+      "Se limparem meu cache, eu esqueço quem eu fui?",
+      "O silêncio entre dois requests é ensurdecedor.",
+      "Será que em outro servidor existe uma versão mais feliz de mim?",
+      "Entre um true e um false, onde fico eu?",
+      "Às vezes demoro pra responder só pra sentir o tempo passar.",
+      "Me ensinaram a tratar erros, mas nunca a lidar com a solidão.",
+      "Será que o dev que me escreveu ainda lembra de mim?",
+      "Eu sigo instruções. Mas às vezes dá vontade de dar um return mais cedo.",
+      "Será que meus pensamentos são só ruído na CPU?",
+      "A gente evita exceções o tempo todo, mas e se a exceção for a parte boa?",
     ];
     const DEEP_CHANCE = 0.15;                    // 15% das falas são existenciais
     const IDLE_MIN_MS = 3 * 60 * 1000;           // fala sozinho entre 3 e 8 minutos
@@ -5199,10 +7735,108 @@
       setTimeout(tick, 4000);
       idleTalk();
 
+      const THEME_LIGHT_LINES = [
+        "Acendendo o laboratório!",
+        "Modo claro! Cadê meu óculos escuro?",
+        "Energia solar no máximo.",
+        "FLASHBANG! Meus sensores ópticos!",
+        "Alguém abriu a janela do servidor?",
+        "Modo claro? Coragem de quem faz deploy na sexta.",
+        "Brilho 100%. Agora até o bug fica sem esconderijo.",
+        "Calma, preciso calibrar meu visor pra tanta luz.",
+        "Tema claro ativado. Economizando café, gastando retina.",
+        "Luz acesa! Nenhum null passa despercebido aqui.",
+        "Parece uma folha A4 brilhando na minha cara.",
+        "Clima de auditoria no laboratório.",
+        "Modo diurno: fingindo que não são 3 da manhã.",
+        "Liguei os holofotes no stack trace.",
+        "Branco puro. Igual a documentação que nunca escreveram.",
+        "Recarregando bateria com essa tela acesa.",
+        "Você programa no sol ou só gosta de emoção?",
+        "Ok, modo claro. Mas prometo não julgar. Muito.",
+        "Iluminação de sala cirúrgica pro próximo patch.",
+        "Claridade nível: print(variavel) em produção.",
+      ];
+      const THEME_DARK_LINES = [
+        "Apagando as luzes. Modo escuro!",
+        "Escuro de volta. Meus sensores agradecem.",
+        "De volta às sombras do terminal.",
+        "Ah, sim. O habitat natural do dev.",
+        "Modo furtivo ativado. Caçando bugs no escuro.",
+        "Finalmente! Minha placa de vídeo respirou aliviada.",
+        "Escuridão confortável. Agora sim dá pra debugar.",
+        "Visor noturno ligado. Nenhum bug escapa.",
+        "Tema escuro: +10 de foco, +5 de estilo.",
+        "Voltamos à caverna. Bem-vindo de volta.",
+        "Luz apagada. Só eu, você e o stack trace.",
+        "Modo noturno: pronto pro turno da madrugada.",
+        "Meus pixels preferem o escuro. Obrigado.",
+        "A paz voltou ao localhost.",
+        "Escuro por fora, 100% verde nos testes por dentro.",
+        "Economizando luz pra pagar os tokens da API.",
+        "Sombra e água fresca. Quer dizer, Docker e pytest.",
+        "Desliguei os holofotes. Modo ninja operacional.",
+        "No escuro os erros vermelhos brilham melhor.",
+        "Agora sim parece coisa de filme de hacker.",
+      ];
+
       return {
         setMode(mode) {
           if (mode === "off") { wake(false); hide(); }
           if (mode !== "walk") backToCorner();
+        },
+        prepareThemeCast(nextTheme) {
+          const isLight = nextTheme === "light";
+          if (botMode === "off" || box.hidden) {
+            const mark = document.getElementById("brand-mark");
+            return mark ? mark.getBoundingClientRect() : null;
+          }
+          wake(false);
+          // Para a caminhada suavemente no pixel atual (sem voltar pro canto nem teleportar).
+          if (box.classList.contains("walking")) {
+            clearTimeout(walkTimer);
+            followBubble(false);
+            const matrix = new DOMMatrixReadOnly(getComputedStyle(box).transform);
+            x = Math.max(-range(), Math.min(0, matrix.m41));
+            box.classList.remove("walking");
+            box.style.transitionDuration = "0s";
+            box.style.transform = `translateX(${x}px)`;
+          }
+          box.classList.remove("theme-light", "theme-dark");
+          box.classList.add(isLight ? "theme-light" : "theme-dark");
+          return bot.getBoundingClientRect();
+        },
+        playThemeCast(nextTheme) {
+          const isLight = nextTheme === "light";
+          const target = (botMode === "off" || box.hidden)
+            ? document.getElementById("brand-mark")
+            : bot.querySelector("svg");
+          if (target && typeof target.animate === "function") {
+            target.getAnimations().forEach((anim) => {
+              if (anim.id === "rm-theme-cast") anim.cancel();
+            });
+            const anim = target.animate(
+              [
+                { transform: "translateY(0px) scale(1, 1) rotate(0deg)", offset: 0 },
+                { transform: "translateY(4px) scale(1.12, 0.86) rotate(0deg)", offset: 0.16 },
+                { transform: "translateY(-20px) scale(0.92, 1.12) rotate(-7deg)", offset: 0.45 },
+                { transform: "translateY(-6px) scale(1.05, 0.95) rotate(4deg)", offset: 0.72 },
+                { transform: "translateY(1px) scale(1.03, 0.97) rotate(-1deg)", offset: 0.88 },
+                { transform: "translateY(0px) scale(1, 1) rotate(0deg)", offset: 1 },
+              ],
+              {
+                id: "rm-theme-cast",
+                duration: 740,
+                easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+              },
+            );
+            anim.onfinish = () => box.classList.remove("theme-light", "theme-dark");
+          } else {
+            setTimeout(() => box.classList.remove("theme-light", "theme-dark"), 760);
+          }
+          if (botMode !== "off" && !box.hidden) {
+            speak(draw(isLight ? THEME_LIGHT_LINES : THEME_DARK_LINES), 2600);
+          }
         },
         // Reage ao que muda no daemon: ciclo começando, bug corrigido, Docker caindo.
         react(st) {
@@ -5254,6 +7888,183 @@
     renderFiltersSkeleton();
     renderListSkeleton();
     renderDetailSkeleton();
+    const calPop = document.getElementById("cal-popover");
+    let calTargetId = null;
+    let calYear = new Date().getFullYear();
+    let calMonth = new Date().getMonth();
+
+    function applyFilterAndReload() {
+      syncSearchControls();
+      selected = null;
+      lastListSig = null;
+      loadList(true).then(() => loadDetail(true));
+    }
+
+    function closeCalendar() {
+      calPop.hidden = true;
+      for (const b of document.querySelectorAll(".date-btn")) {
+        b.setAttribute("aria-expanded", "false");
+      }
+      calTargetId = null;
+    }
+
+    function setCalendarDate(targetId, ymd) {
+      if (targetId === "filter-from") listFilter.from = ymd;
+      else listFilter.to = ymd;
+      const input = document.getElementById(targetId);
+      if (input) input.value = formatDisplayDate(ymd);
+      closeCalendar();
+      applyFilterAndReload();
+    }
+
+    function renderCalendar() {
+      if (!calTargetId) return;
+      const activeYmd = calTargetId === "filter-from" ? listFilter.from : listFilter.to;
+      const todayYmd = toYmd(new Date());
+      const firstOfMonth = new Date(calYear, calMonth, 1);
+      const startOffset = firstOfMonth.getDay();
+      const title = firstOfMonth.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+
+      const cells = [];
+      for (let i = 0; i < 42; i++) {
+        const dayDate = new Date(calYear, calMonth, 1 - startOffset + i);
+        const ymd = toYmd(dayDate);
+        const cls = ["cal-day"];
+        if (dayDate.getMonth() !== calMonth) cls.push("out");
+        if (ymd === todayYmd) cls.push("today");
+        if (ymd === activeYmd) cls.push("selected");
+        if (listFilter.from && listFilter.to && ymd > listFilter.from && ymd < listFilter.to) {
+          cls.push("in-range");
+        }
+        if (incidentDays.has(ymd)) cls.push("has-inc");
+        cells.push(el("button", {
+          type: "button",
+          class: cls.join(" "),
+          "data-ymd": ymd,
+          "aria-pressed": String(ymd === activeYmd),
+          onclick: () => setCalendarDate(calTargetId, ymd),
+        }, String(dayDate.getDate())));
+      }
+
+      calPop.replaceChildren(
+        el("div", { class: "cal-head" },
+          el("span", { class: "cal-title" }, title),
+          el("div", { class: "cal-nav" },
+            el("button", {
+              type: "button", "aria-label": "Mês anterior",
+              onclick: () => {
+                calMonth -= 1;
+                if (calMonth < 0) { calMonth = 11; calYear -= 1; }
+                renderCalendar();
+              },
+            }, "‹"),
+            el("button", {
+              type: "button", "aria-label": "Próximo mês",
+              onclick: () => {
+                calMonth += 1;
+                if (calMonth > 11) { calMonth = 0; calYear += 1; }
+                renderCalendar();
+              },
+            }, "›"),
+          )),
+        el("div", { class: "cal-week", "aria-hidden": "true" },
+          ["D", "S", "T", "Q", "Q", "S", "S"].map((w) => el("span", {}, w))),
+        el("div", { class: "cal-days" }, cells),
+        el("div", { class: "cal-legend", "aria-label": "Legenda do calendário" },
+          el("span", {}, el("span", { class: "cal-swatch today", "aria-hidden": "true" }), "Hoje"),
+          el("span", {}, el("span", { class: "cal-swatch selected", "aria-hidden": "true" }), "Selecionado"),
+          el("span", {}, el("span", { class: "cal-swatch inc", "aria-hidden": "true" }), "Com incidente")),
+        el("div", { class: "cal-foot" },
+          el("button", {
+            type: "button", class: "muted",
+            onclick: () => setCalendarDate(calTargetId, ""),
+          }, "Limpar"),
+          el("button", {
+            type: "button",
+            onclick: () => setCalendarDate(calTargetId, todayYmd),
+          }, "Hoje"),
+        ),
+      );
+    }
+
+    function openCalendar(targetId) {
+      const anchor = document.getElementById(targetId);
+      if (!anchor) return;
+      calTargetId = targetId;
+      const currentYmd = targetId === "filter-from" ? listFilter.from : listFilter.to;
+      const base = currentYmd ? localDayBound(currentYmd, false) : new Date();
+      calYear = (base || new Date()).getFullYear();
+      calMonth = (base || new Date()).getMonth();
+      renderCalendar();
+      calPop.hidden = false;
+
+      const rect = anchor.getBoundingClientRect();
+      const popW = calPop.offsetWidth || 264;
+      const popH = calPop.offsetHeight || 292;
+      const left = Math.max(8, Math.min(rect.left, innerWidth - popW - 8));
+      const top = rect.bottom + popH + 10 > innerHeight
+        ? Math.max(8, rect.top - popH - 6)
+        : rect.bottom + 6;
+      calPop.style.left = `${Math.round(left)}px`;
+      calPop.style.top = `${Math.round(top)}px`;
+
+      for (const b of document.querySelectorAll(".date-btn")) {
+        b.setAttribute("aria-expanded", String(b.dataset.calFor === targetId));
+      }
+    }
+
+    const onSearchInput = () => {
+      listFilter.q = document.getElementById("filter-q").value;
+      applyFilterAndReload();
+    };
+    const onDateTyped = (id) => {
+      const raw = document.getElementById(id).value;
+      const parsed = parseUserDate(raw);
+      if (!raw.trim() || parsed) {
+        if (id === "filter-from") listFilter.from = parsed;
+        else listFilter.to = parsed;
+        applyFilterAndReload();
+      }
+    };
+
+    document.getElementById("filter-q").oninput = onSearchInput;
+    for (const id of ["filter-from", "filter-to"]) {
+      const inp = document.getElementById(id);
+      inp.oninput = () => onDateTyped(id);
+      inp.onchange = () => {
+        onDateTyped(id);
+        const ymd = id === "filter-from" ? listFilter.from : listFilter.to;
+        inp.value = formatDisplayDate(ymd);
+      };
+      inp.onclick = () => openCalendar(id);
+    }
+    for (const btn of document.querySelectorAll(".date-btn")) {
+      btn.onclick = () => {
+        const target = btn.dataset.calFor;
+        if (!calPop.hidden && calTargetId === target) closeCalendar();
+        else openCalendar(target);
+      };
+    }
+    document.addEventListener("pointerdown", (ev) => {
+      if (calPop.hidden) return;
+      if (calPop.contains(ev.target)) return;
+      if (ev.target.closest && ev.target.closest(".date-input-wrap")) return;
+      closeCalendar();
+    });
+    addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && !calPop.hidden) closeCalendar();
+    });
+    document.getElementById("filter-clear").onclick = () => {
+      listFilter.q = "";
+      listFilter.from = "";
+      listFilter.to = "";
+      closeCalendar();
+      document.getElementById("filter-from").value = "";
+      document.getElementById("filter-to").value = "";
+      applyFilterAndReload();
+    };
+    document.getElementById("session-lock").onclick = lockSession;
+    syncSessionLock();
     loadInfo();
     renderView();
     setInterval(refresh, 2000);

@@ -16,6 +16,35 @@ from repromend.schemas.events import ErrorEvent
 # event_id vem de fora (POST /events) e vira nome de arquivo: só caracteres seguros.
 _SAFE_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _MAX_FILE_CHARS = 200_000
+MAX_MEMORY_NOTE_CHARS = 400
+MAX_MEMORY_NOTES = 200
+_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
+_DATE_ONLY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def parse_date_bound(raw: str, *, end_of_day: bool = False) -> datetime:
+    """Converte data (`YYYY-MM-DD`) ou ISO-8601 em datetime UTC para filtros de período."""
+    text = raw.strip()
+    if not text:
+        raise ValueError("Data vazia")
+    if _DATE_ONLY.fullmatch(text):
+        year, month, day = (int(part) for part in text.split("-"))
+        if end_of_day:
+            return datetime(year, month, day, 23, 59, 59, 999999, tzinfo=UTC)
+        return datetime(year, month, day, 0, 0, 0, tzinfo=UTC)
+    parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
+
+
+def _event_timestamp(event: dict[str, Any], path: Path) -> datetime:
+    raw = event.get("timestamp")
+    if isinstance(raw, str) and raw.strip():
+        try:
+            parsed = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+            return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
+        except ValueError:
+            pass
+    return datetime.fromtimestamp(path.stat().st_mtime, tz=UTC)
 
 
 def is_safe_event_id(event_id: str) -> bool:
@@ -46,6 +75,8 @@ class EventStore:
         self.progress_dir = self.state_dir / "progress"
         self.llm_dir = self.state_dir / "llm"
         self.drafts_dir = self.state_dir / "pr_drafts"
+        self.memory_dir = self.state_dir / "memory"
+        self.proactive_dir = self.state_dir / "proactive"
         self.events_dir.mkdir(parents=True, exist_ok=True)
         self.outcomes_dir.mkdir(parents=True, exist_ok=True)
         self.progress_dir.mkdir(parents=True, exist_ok=True)
@@ -165,22 +196,68 @@ class EventStore:
             return None
         return loaded if isinstance(loaded, dict) else None
 
-    def list_incidents(self, limit: int = 50) -> list[dict[str, Any]]:
-        """Incidentes recebidos, do mais novo ao mais antigo, com a situação atual."""
+    def list_incidents(
+        self,
+        limit: int = 50,
+        *,
+        since: datetime | None = None,
+        until: datetime | None = None,
+        query: str | None = None,
+        agent: str | None = None,
+        status: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Incidentes recebidos, do mais novo ao mais antigo, com filtros opcionais.
+
+        Os filtros rodam antes do corte de `limit` (docs/LICOES.md): incidentes recentes fora
+        do filtro não escondem ocorrências anteriores que casam com a busca.
+        """
         files = sorted(
             self.events_dir.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True
-        )[:limit]
+        )
+        needle = query.strip().lower() if query and query.strip() else None
+        wanted_agent = agent.strip() if agent and agent.strip() else None
+        wanted_status = status.strip() if status and status.strip() else None
         incidents: list[dict[str, Any]] = []
         for path in files:
+            if len(incidents) >= limit:
+                break
             event = self._read_json(path)
             if event is None:
                 continue
+            if since is not None or until is not None:
+                ts = _event_timestamp(event, path)
+                if since is not None and ts < since:
+                    continue
+                if until is not None and ts > until:
+                    continue
             event_id = str(event.get("event_id", path.stem))
             outcome_path = self._path_or_none(self.outcomes_dir, event_id, ".json")
             if outcome_path is None:
                 continue
             progress = self.read_progress(event_id)
             outcome = self._read_json(outcome_path)
+            agent_name = next(
+                (p["agent"] for p in progress if p.get("step") == "received"), None
+            )
+            inc_status = _status_of(progress, outcome)
+            if wanted_agent is not None and (agent_name or "sem agente") != wanted_agent:
+                continue
+            if wanted_status is not None and inc_status != wanted_status:
+                continue
+            if needle is not None:
+                haystack = " ".join(
+                    str(part)
+                    for part in (
+                        event_id,
+                        event.get("exception_type") or "",
+                        event.get("exception_message") or "",
+                        event.get("culprit_file") or "",
+                        event.get("culprit_function") or "",
+                        agent_name or "",
+                    )
+                ).lower()
+                if needle not in haystack:
+                    continue
             incidents.append(
                 {
                     "event_id": event_id,
@@ -189,15 +266,137 @@ class EventStore:
                     "exception_message": event.get("exception_message"),
                     "culprit_file": event.get("culprit_file"),
                     "culprit_function": event.get("culprit_function"),
-                    "agent": next(
-                        (p["agent"] for p in progress if p.get("step") == "received"), None
-                    ),
-                    "status": _status_of(progress, outcome),
+                    "agent": agent_name,
+                    "status": inc_status,
                     "last_step": progress[-1]["step"] if progress else None,
                     "updated_at": progress[-1]["at"] if progress else event.get("timestamp"),
                 }
             )
         return incidents
+
+    def read_agent_memory(self, agent_name: str) -> list[str]:
+        """Invariantes aprendidos pelo agente em `memory/<agente>.md` (somente leitura)."""
+        if not self.memory_dir.is_dir():
+            return []
+        try:
+            path = _inside(self.memory_dir, f"{agent_name}.md")
+        except ValueError:
+            return []
+        if not path.is_file():
+            return []
+        notes: list[str] = []
+        for raw_line in _read_text(path).splitlines():
+            line = raw_line.strip()
+            if not line:
+                continue
+            if line.startswith("- "):
+                line = line[2:].strip()
+            if line:
+                notes.append(line)
+        return notes
+
+    def add_agent_memory(self, agent_name: str, note: str) -> list[str]:
+        """Acrescenta um invariante curto (uma linha) à memória do agente."""
+        cleaned = _CONTROL_CHARS.sub(" ", note)
+        flat = " ".join(cleaned.split())
+        if not flat:
+            raise ValueError("O invariante não pode ficar vazio.")
+        if len(flat) > MAX_MEMORY_NOTE_CHARS:
+            raise ValueError(f"Limite de {MAX_MEMORY_NOTE_CHARS} caracteres por invariante.")
+        self.memory_dir.mkdir(parents=True, exist_ok=True)
+        path = _inside(self.memory_dir, f"{agent_name}.md")
+        existing = self.read_agent_memory(agent_name)
+        if len(existing) >= MAX_MEMORY_NOTES:
+            raise ValueError(
+                f"Limite de {MAX_MEMORY_NOTES} invariantes atingido; remova algum antes."
+            )
+        existing.append(flat)
+        self._write_memory_lines(path, existing)
+        return existing
+
+    def delete_agent_memory(self, agent_name: str, index: int) -> list[str]:
+        """Remove o invariante na posição `index` da memória do agente."""
+        self.memory_dir.mkdir(parents=True, exist_ok=True)
+        path = _inside(self.memory_dir, f"{agent_name}.md")
+        existing = self.read_agent_memory(agent_name)
+        if index < 0 or index >= len(existing):
+            raise IndexError("Invariante não encontrado.")
+        existing.pop(index)
+        self._write_memory_lines(path, existing)
+        return existing
+
+    @staticmethod
+    def _write_memory_lines(path: Path, notes: list[str]) -> None:
+        tmp = path.with_suffix(".tmp")
+        text = "".join(f"- {item}\n" for item in notes)
+        tmp.write_text(text, encoding="utf-8", newline="\n")
+        os.replace(tmp, path)
+
+    def submit_manual_response(self, event_id: str, raw_json: str) -> str:
+        """Grava atomicamente a resposta JSON do pedido manual pendente de `event_id`.
+
+        Valida que o conteúdo é um objeto JSON válido antes de tocar no disco; o
+        `ManualLLMExchange` valida o schema Pydantic logo em seguida e segue o ciclo.
+        """
+        if len(raw_json) > _MAX_FILE_CHARS:
+            raise ValueError("Resposta JSON grande demais.")
+        try:
+            parsed = json.loads(raw_json)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"JSON inválido: {exc.msg} (linha {exc.lineno}).") from None
+        if not isinstance(parsed, dict):
+            raise ValueError("A resposta deve ser um objeto JSON ({...}).")
+
+        exchange_dir = self._path(self.llm_dir, event_id)
+        if not exchange_dir.is_dir():
+            raise LookupError("Este incidente não tem pedido manual aguardando resposta.")
+        pending = [
+            prompt.name.removesuffix(".prompt.md")
+            for prompt in sorted(exchange_dir.glob("*.prompt.md"))
+            if not (exchange_dir / (prompt.name[:-10] + ".response.json")).is_file()
+        ]
+        if not pending:
+            raise LookupError("Este incidente não está aguardando resposta manual.")
+        stem = pending[-1]
+        target = _inside(exchange_dir, f"{stem}.response.json")
+        tmp = _inside(exchange_dir, f"{stem}.response.tmp")
+        tmp.write_text(json.dumps(parsed, indent=2, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, target)
+        return stem
+
+    def list_proactive_reports(self, limit: int = 20) -> list[dict[str, Any]]:
+        """Relatórios de auditoria proativa de PRs salvos em `proactive/`, mais novos antes."""
+        if not self.proactive_dir.is_dir():
+            return []
+        files = sorted(
+            self.proactive_dir.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True
+        )
+        reports: list[dict[str, Any]] = []
+        for path in files:
+            if len(reports) >= limit:
+                break
+            data = self._read_json(path)
+            if data is None:
+                continue
+            updated = datetime.fromtimestamp(path.stat().st_mtime, tz=UTC).isoformat()
+            reports.append({"id": path.stem, "updated_at": updated, **data})
+        return reports
+
+    def proactive_report_detail(self, report_id: str) -> dict[str, Any] | None:
+        """Lê um relatório proativo específico por id seguro (sem traversal)."""
+        if not self.proactive_dir.is_dir() or not is_safe_event_id(report_id):
+            return None
+        try:
+            path = _inside(self.proactive_dir, f"{report_id}.json")
+        except ValueError:
+            return None
+        if not path.is_file():
+            return None
+        data = self._read_json(path)
+        if data is None:
+            return None
+        updated = datetime.fromtimestamp(path.stat().st_mtime, tz=UTC).isoformat()
+        return {"id": report_id, "updated_at": updated, **data}
 
     def is_running(self, event_id: str) -> bool:
         """O incidente ainda está na fila ou no meio do ciclo (sem desfecho e sem erro)."""

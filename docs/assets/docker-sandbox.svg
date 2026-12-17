@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="332" viewBox="0 0 1200 332" role="img" aria-labelledby="title desc">
+  <title id="title">Isolated Docker validation sandbox</title>
+  <desc id="desc">ReproMend clones the incident commit into a disposable workspace and runs setup, lint, and pytest inside an isolated internal Docker network with optional tmpfs PostgreSQL.</desc>
+  <defs>
+    <pattern id="dotsD" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="0.9" fill="#94A3B8" fill-opacity="0.12"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="332" rx="20" fill="#090B0E"/>
+  <rect width="1200" height="332" rx="20" fill="url(#dotsD)"/>
+  <rect x="1" y="1" width="1198" height="330" rx="19" fill="none" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1.2"/>
+
+  <!-- Header -->
+  <g font-family="'Google Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="38" y="44" fill="#EEF2F7" font-size="20" font-weight="700">Zero-Trust Docker Validation Sandbox</text>
+    <text x="38" y="67" fill="#8B9BB4" font-size="13.5">Your working tree is never modified — every validation runs on a disposable clone with no internet egress.</text>
+  </g>
+
+  <!-- Left: Clean Repository Clone -->
+  <g transform="translate(38 92)">
+    <rect width="236" height="184" rx="16" fill="#10141A" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1.3"/>
+    <text x="20" y="34" fill="#8B9BB4" font-family="'DejaVu Sans Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700">STEP A · WORKSPACE</text>
+    <text x="20" y="64" fill="#EEF2F7" font-family="'Google Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700">Clean Clone</text>
+    <text x="20" y="88" fill="#94A3B8" font-family="'Google Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">Pinned to incident commit</text>
+    <rect x="20" y="106" width="196" height="58" rx="8" fill="#090B0E" stroke="#FFFFFF" stroke-opacity="0.08"/>
+    <text x="30" y="127" fill="#7DD3FC" font-family="'DejaVu Sans Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">git checkout &lt;sha&gt;</text>
+    <text x="30" y="147" fill="#64748B" font-family="'DejaVu Sans Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">source repo mounted :ro</text>
+  </g>
+
+  <!-- Arrow -->
+  <path d="M 282 184 H 314 M 306 177 L 315 184 L 306 191" fill="none" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Middle: Isolated Docker Network -->
+  <g transform="translate(322 92)">
+    <rect width="570" height="184" rx="18" fill="#0E1724" stroke="#38BDF8" stroke-opacity="0.55" stroke-width="1.6" stroke-dasharray="7 5"/>
+    <rect x="18" y="-12" width="356" height="24" rx="12" fill="#0E1724" stroke="#38BDF8" stroke-opacity="0.5"/>
+    <text x="196" y="4" text-anchor="middle" fill="#7DD3FC" font-family="'DejaVu Sans Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">DOCKER NETWORK · internal=True (NO INTERNET)</text>
+
+    <!-- App Container -->
+    <g transform="translate(20 26)">
+      <rect width="268" height="138" rx="12" fill="#10141A" stroke="#38BDF8" stroke-opacity="0.35"/>
+      <text x="16" y="28" fill="#EEF2F7" font-family="'Google Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700">App Sandbox Container</text>
+      <text x="16" y="52" fill="#7DD3FC" font-family="'DejaVu Sans Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.0">setup · lint · repro · unit · contract</text>
+      <text x="16" y="78" fill="#6EF2C6" font-family="'DejaVu Sans Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">✓ cap_drop=ALL · non-root</text>
+      <text x="16" y="99" fill="#94A3B8" font-family="'DejaVu Sans Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">✓ no-new-privileges · pids=128</text>
+      <text x="16" y="120" fill="#94A3B8" font-family="'DejaVu Sans Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">✓ per-command timeout (124)</text>
+    </g>
+
+    <!-- Bidirectional link -->
+    <path d="M 294 95 H 316" stroke="#38BDF8" stroke-width="2" stroke-dasharray="3 3"/>
+
+    <!-- Postgres Container -->
+    <g transform="translate(322 26)">
+      <rect width="228" height="138" rx="12" fill="#10141A" stroke="#FFFFFF" stroke-opacity="0.14"/>
+      <text x="16" y="28" fill="#EEF2F7" font-family="'Google Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700">Optional Postgres</text>
+      <text x="16" y="52" fill="#F5B841" font-family="'DejaVu Sans Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">postgres:16-alpine</text>
+      <text x="16" y="78" fill="#94A3B8" font-family="'DejaVu Sans Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">• tmpfs RAM storage</text>
+      <text x="16" y="99" fill="#94A3B8" font-family="'DejaVu Sans Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">• user=postgres (no root)</text>
+      <text x="16" y="120" fill="#94A3B8" font-family="'DejaVu Sans Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">• destroyed on teardown</text>
+    </g>
+  </g>
+
+  <!-- Arrow -->
+  <path d="M 900 184 H 932 M 924 177 L 933 184 L 924 191" fill="none" stroke="#16E0A0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Right: Verified Output -->
+  <g transform="translate(940 92)">
+    <rect width="222" height="184" rx="16" fill="#0D1D1A" stroke="#16E0A0" stroke-opacity="0.5" stroke-width="1.5"/>
+    <circle cx="111" cy="52" r="22" fill="#16E0A0" fill-opacity="0.18" stroke="#16E0A0" stroke-width="1.8"/>
+    <path d="M 101 52 L 108 59 L 122 44" fill="none" stroke="#16E0A0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="111" y="102" text-anchor="middle" fill="#EEF2F7" font-family="'Google Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700">Verified Result</text>
+    <text x="111" y="126" text-anchor="middle" fill="#6EF2C6" font-family="'DejaVu Sans Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">GREEN → PR / Draft</text>
+    <text x="111" y="148" text-anchor="middle" fill="#94A3B8" font-family="'Google Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5">or actionable failure</text>
+    <text x="111" y="166" text-anchor="middle" fill="#94A3B8" font-family="'Google Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">in the web panel</text>
+  </g>
+
+  <!-- Bottom note -->
+  <text x="600" y="308" text-anchor="middle" fill="#64748B" font-family="'DejaVu Sans Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">Orphan containers &amp; networks are labeled per daemon instance and cleaned automatically on startup.</text>
+</svg>

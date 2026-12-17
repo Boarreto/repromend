@@ -7,6 +7,7 @@ import hmac
 import json
 import logging
 import os
+import secrets
 import subprocess
 import threading
 import time
@@ -18,7 +19,7 @@ from typing import Any
 import litellm
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from pydantic import BaseModel
 
 from repromend import __version__
@@ -39,16 +40,18 @@ from repromend.daemon.ingest import (
 )
 from repromend.daemon.orchestrator.loop import HealingOrchestrator, HealingOutcome
 from repromend.daemon.orchestrator.manual_llm import is_manual_model
-from repromend.daemon.patch_diff import patch_diff
+from repromend.daemon.patch_diff import patch_diff, unified_patch
 from repromend.daemon.preflight import SCOPE_ERRORS, repo_problem
 from repromend.daemon.proactive import auditor as proactive_auditor
 from repromend.daemon.proactive.diff import collect_changesets
 from repromend.daemon.sandbox.runner import SANDBOX_LABEL, SandboxRunner, remove_orphans
 from repromend.daemon.scope.ast_mapper import build_scope_context, match_agent_for_file
+from repromend.daemon.security_checks import run_security_checks
 from repromend.daemon.settings import FIELDS as SETTINGS_FIELDS
 from repromend.daemon.settings import SettingsStore
+from repromend.daemon.simulator import simulate_incident
 from repromend.daemon.state_dir import protect_state_dir, state_problem
-from repromend.daemon.storage import EventStore, is_safe_event_id
+from repromend.daemon.storage import EventStore, is_safe_event_id, parse_date_bound
 from repromend.daemon.triage import external_fingerprint, triage_event
 from repromend.daemon.vcs.github_pr import GitHubPRCreator, PRResult
 from repromend.daemon.vcs.pr_commenter import post_report
@@ -62,7 +65,9 @@ from repromend.sdk.sanitizer import (
     mask_personal_data,
     mask_personal_values,
     redact_body,
+    redact_secret_patterns,
     redact_value,
+    scrub_secrets,
     strip_url_secrets,
 )
 
@@ -141,7 +146,17 @@ async def limit_event_size(request: Request, call_next: Any) -> Response:
             return JSONResponse({"detail": "Content-Length obrigatório."}, status_code=411)
         if int(length) > MAX_EVENT_BYTES:
             return JSONResponse({"detail": "Evento grande demais."}, status_code=413)
-    return await call_next(request)
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    path = request.url.path
+    if path.startswith("/api/") or path == "/incidents":
+        response.headers.setdefault("Cache-Control", "no-store")
+    elif path == "/ui":
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
 
 
 def _run_healing_job(event: ErrorEvent) -> None:
@@ -164,8 +179,8 @@ def _run_healing_job(event: ErrorEvent) -> None:
             _job_slots.release()
     except Exception as exc:
         # Sem isso a falha some no log do BackgroundTasks e o painel fica "em andamento".
-        logger.exception("Incidente %s falhou", event.event_id)
-        detail = f"{type(exc).__name__}: {exc}"
+        detail = _scrub(f"{type(exc).__name__}: {exc}", max_chars=800)
+        logger.error("Incidente %s falhou: %s", event.event_id, detail)
         progress("error", {"message": detail})
         notify(build_alert(event, "error", error=detail), progress)
 
@@ -262,7 +277,9 @@ def _open_pr(
     try:
         return creator.create_fix_pr(agent.name, event, outcome, agent=agent, sandbox=sandbox)
     except Exception as exc:
-        logger.exception("PR do incidente %s não foi aberto", event.event_id)
+        logger.warning(
+            "PR do incidente %s não foi aberto: %s", event.event_id, _scrub(repr(exc))
+        )
         draft = GitHubPRCreator(dry_run=True, drafts_dir=drafts_dir).create_fix_pr(
             agent.name, event, outcome, agent=agent, sandbox=sandbox
         )
@@ -303,6 +320,7 @@ def _heal(event: ErrorEvent, progress: Any) -> None:
         api_key=settings.get("llm_api_key"),
         llm_retries=LLM_RETRIES,
         llm_retry_wait_seconds=LLM_RETRY_WAIT_SECONDS,
+        known_secrets=tuple(settings.secret_values()),
     )
 
     outcome = orchestrator.heal(event=event, sandbox_cfg=config.sandbox, context=context)
@@ -363,7 +381,7 @@ def sanitize_incoming_event(event: ErrorEvent, *, external_adapter: bool = False
     mensagem e na requisição; nos eventos do SDK, o valor pode ser necessário para
     reproduzir o erro.
     """
-    message = strip_url_secrets(event.exception_message)
+    message = redact_secret_patterns(strip_url_secrets(event.exception_message))
     if external_adapter:
         message = mask_personal_data(message)
 
@@ -375,14 +393,29 @@ def sanitize_incoming_event(event: ErrorEvent, *, external_adapter: bool = False
         cause.model_copy(
             update={
                 "message": (
-                    mask_personal_data(strip_url_secrets(cause.message))
+                    mask_personal_data(
+                        redact_secret_patterns(strip_url_secrets(cause.message))
+                    )
                     if external_adapter
-                    else strip_url_secrets(cause.message)
+                    else redact_secret_patterns(strip_url_secrets(cause.message))
                 ),
                 "url": strip_url_secrets(cause.url) if cause.url is not None else None,
             }
         )
         for cause in event.causes
+    ]
+
+    frames = [
+        frame.model_copy(
+            update={
+                "code_line": (
+                    redact_secret_patterns(strip_url_secrets(frame.code_line))
+                    if frame.code_line is not None
+                    else None
+                )
+            }
+        )
+        for frame in event.frames
     ]
 
     request_ctx = event.request
@@ -410,6 +443,7 @@ def sanitize_incoming_event(event: ErrorEvent, *, external_adapter: bool = False
             "exception_message": message,
             "exception_url": exception_url,
             "causes": causes,
+            "frames": frames,
             "request": request_ctx,
         }
     )
@@ -489,7 +523,20 @@ def root() -> RedirectResponse:
 
 @app.get("/ui", response_class=HTMLResponse, include_in_schema=False)
 def ui() -> HTMLResponse:
-    return HTMLResponse(UI_PAGE.read_text(encoding="utf-8"))
+    nonce = secrets.token_urlsafe(18)
+    html = UI_PAGE.read_text(encoding="utf-8").replace("<script>", f'<script nonce="{nonce}">', 1)
+    csp = (
+        "default-src 'self'; "
+        f"script-src 'self' 'nonce-{nonce}'; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com data:; "
+        "img-src 'self' data: blob:; "
+        "connect-src 'self'; "
+        "object-src 'none'; "
+        "base-uri 'none'; "
+        "frame-ancestors 'none'"
+    )
+    return HTMLResponse(html, headers={"Content-Security-Policy": csp})
 
 
 @app.get("/api/info", dependencies=PROTECTED)
@@ -509,8 +556,169 @@ def info() -> dict[str, Any]:
 
 
 @app.get("/api/incidents", dependencies=PROTECTED)
-def api_incidents(limit: int = 50) -> dict[str, list[dict[str, Any]]]:
-    return {"incidents": event_store.list_incidents(limit=limit)}
+def api_incidents(
+    limit: int = 50,
+    since: str | None = None,
+    until: str | None = None,
+    q: str | None = None,
+    agent: str | None = None,
+    status: str | None = None,
+) -> dict[str, list[dict[str, Any]]]:
+    try:
+        since_dt = parse_date_bound(since, end_of_day=False) if since else None
+        until_dt = parse_date_bound(until, end_of_day=True) if until else None
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422, detail="Data inválida: use YYYY-MM-DD ou ISO-8601."
+        ) from exc
+    if since_dt is not None and until_dt is not None and since_dt > until_dt:
+        raise HTTPException(
+            status_code=422,
+            detail="A data inicial (since) não pode ser maior que a final (until).",
+        )
+    bounded = min(max(1, limit), 500)
+    return {
+        "incidents": event_store.list_incidents(
+            limit=bounded,
+            since=since_dt,
+            until=until_dt,
+            query=q,
+            agent=agent,
+            status=status,
+        )
+    }
+
+
+@app.get("/api/agents", dependencies=PROTECTED)
+def api_agents() -> dict[str, list[dict[str, Any]]]:
+    """Agentes declarados no agent-scope.yaml com o escopo e a memória de invariantes."""
+    try:
+        config = load_scope_config(SCOPE_FILE)
+    except SCOPE_ERRORS:
+        return {"agents": []}
+    return {
+        "agents": [
+            {
+                "name": agent.name,
+                "owner_paths": list(agent.owner_paths),
+                "read_only_context": list(agent.read_only_context),
+                "lint_command": agent.lint_command,
+                "guidance": list(agent.guidance),
+                "proactive": {
+                    "enabled": agent.proactive.enabled,
+                    "trigger_on_pr": agent.proactive.trigger_on_pr,
+                    "max_edge_tests_per_pr": agent.proactive.max_edge_tests_per_pr,
+                },
+                "memory": event_store.read_agent_memory(agent.name),
+            }
+            for agent in config.agents
+        ]
+    }
+
+
+@app.get("/api/proactive", dependencies=PROTECTED)
+def api_proactive(limit: int = 20) -> dict[str, list[dict[str, Any]]]:
+    """Relatórios de auditoria proativa de Pull Requests salvos na pasta de estado."""
+    bounded = min(max(1, limit), 100)
+    return {"reports": event_store.list_proactive_reports(limit=bounded)}
+
+
+@app.get("/api/proactive/{report_id}", dependencies=PROTECTED)
+def api_proactive_detail(report_id: str) -> dict[str, Any]:
+    """Detalhe completo de uma auditoria proativa (achados, código do teste e evidência)."""
+    report = event_store.proactive_report_detail(report_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Relatório proativo não encontrado")
+    return report
+
+
+class SimulateRequest(BaseModel):
+    culprit_file: str
+    exception_type: str = "ValueError"
+    exception_message: str = ""
+    culprit_function: str = "handler"
+    exception_module: str | None = None
+    exception_url: str | None = None
+    exception_status_code: int | None = None
+
+
+@app.post("/api/simulate", dependencies=PANEL_ACTION)
+def api_simulate(body: SimulateRequest) -> dict[str, Any]:
+    """Testa roteamento, contexto AST e triagem sem gravar nem acionar LLM/Docker."""
+    try:
+        config = load_scope_config(SCOPE_FILE)
+    except SCOPE_ERRORS as exc:
+        raise HTTPException(
+            status_code=409,
+            detail="agent-scope.yaml indisponível ou inválido; não foi possível simular.",
+        ) from exc
+    return simulate_incident(
+        repo_path=REPO_PATH,
+        state_dir=STATE_DIR,
+        config=config,
+        culprit_file=body.culprit_file,
+        exception_type=body.exception_type,
+        exception_message=body.exception_message,
+        culprit_function=body.culprit_function,
+        exception_module=body.exception_module,
+        exception_url=body.exception_url,
+        exception_status_code=body.exception_status_code,
+    )
+
+
+class MemoryNoteBody(BaseModel):
+    note: str
+
+
+class ManualResponseBody(BaseModel):
+    content: str
+
+
+def _require_configured_agent(agent_name: str) -> None:
+    try:
+        names = {agent.name for agent in load_scope_config(SCOPE_FILE).agents}
+    except SCOPE_ERRORS:
+        names = set()
+    if agent_name not in names:
+        raise HTTPException(status_code=404, detail="Agente não encontrado no agent-scope.yaml")
+
+
+@app.post("/api/agents/{agent_name}/memory", status_code=201, dependencies=PANEL_ACTION)
+def api_add_agent_memory(agent_name: str, body: MemoryNoteBody) -> dict[str, Any]:
+    """Adiciona um invariante de domínio à memória do agente a partir do painel."""
+    _require_configured_agent(agent_name)
+    try:
+        memory = event_store.add_agent_memory(agent_name, body.note)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return {"agent": agent_name, "memory": memory}
+
+
+@app.delete("/api/agents/{agent_name}/memory/{index}", dependencies=PANEL_ACTION)
+def api_delete_agent_memory(agent_name: str, index: int) -> dict[str, Any]:
+    """Remove um invariante da memória do agente pelo índice."""
+    _require_configured_agent(agent_name)
+    try:
+        memory = event_store.delete_agent_memory(agent_name, index)
+    except IndexError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return {"agent": agent_name, "memory": memory}
+
+
+@app.get("/api/cooldowns", dependencies=PROTECTED)
+def api_cooldowns(limit: int = 50) -> dict[str, list[dict[str, Any]]]:
+    """Fingerprints atualmente registrados no cooldown (deduplicação de rajadas)."""
+    bounded = min(max(1, limit), 200)
+    return {"cooldowns": cooldown_store.list_entries(limit=bounded)}
+
+
+@app.delete("/api/cooldowns", dependencies=PANEL_ACTION)
+def api_clear_cooldowns(fingerprint: str | None = None) -> dict[str, Any]:
+    """Limpa um cooldown específico ou todos, permitindo retestar o erro imediatamente."""
+    removed = cooldown_store.clear(fingerprint=fingerprint)
+    return {"removed": removed, "cooldowns": cooldown_store.list_entries(limit=50)}
 
 
 @app.get("/api/incidents/{event_id}", dependencies=PROTECTED)
@@ -545,6 +753,57 @@ def api_incident_diff(event_id: str) -> dict[str, Any]:
     except (OSError, subprocess.SubprocessError) as exc:
         logger.warning("O Git falhou ao montar o diff: %s", type(exc).__name__)
         raise HTTPException(status_code=500, detail="O Git não conseguiu montar o diff") from exc
+
+
+@app.get(
+    "/api/incidents/{event_id}/patch",
+    response_class=PlainTextResponse,
+    dependencies=PROTECTED,
+)
+def api_incident_patch(event_id: str) -> PlainTextResponse:
+    """Exporta a correção validada e o teste de regressão como arquivo `.patch` (`git apply`)."""
+    if not is_safe_event_id(event_id):
+        raise HTTPException(status_code=422, detail="event_id inválido")
+    detail = event_store.incident_detail(event_id)
+    if detail is None:
+        raise HTTPException(status_code=404, detail="Incidente não encontrado")
+    outcome = (detail["outcome"] or {}).get("outcome") or {}
+    if not outcome.get("patches"):
+        raise HTTPException(status_code=404, detail="Este incidente não tem correção para exportar")
+    try:
+        patch_text = unified_patch(
+            REPO_PATH,
+            detail["event"]["commit_sha"],
+            outcome["patches"],
+            outcome.get("repro_test_path"),
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail="O commit do incidente não está no repositório desta aplicação",
+        ) from exc
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.warning("O Git falhou ao montar o patch: %s", type(exc).__name__)
+        raise HTTPException(status_code=500, detail="O Git não conseguiu montar o patch") from exc
+    return PlainTextResponse(
+        patch_text,
+        media_type="text/x-diff; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="repromend-{event_id}.patch"'},
+    )
+
+
+@app.post("/api/incidents/{event_id}/manual-response", dependencies=PANEL_ACTION)
+def api_submit_manual_response(event_id: str, body: ManualResponseBody) -> dict[str, Any]:
+    """Recebe a resposta JSON do modo manual direto pelo painel e libera o ciclo."""
+    if not event_store.has_event(event_id):
+        raise HTTPException(status_code=404, detail="Incidente não encontrado")
+    try:
+        stem = event_store.submit_manual_response(event_id, body.content)
+    except LookupError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return {"ok": True, "exchange": stem}
 
 
 @app.post("/api/incidents/{event_id}/replay", status_code=202, dependencies=PANEL_ACTION)
@@ -695,6 +954,41 @@ def _connections_summary() -> dict[str, Any]:
     }
 
 
+_ACTIVE_STATUSES = frozenset({"received", "queued", "running", "waiting_llm"})
+
+
+def _active_incidents(incidents: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Incidentes ativos agora com o passo exato onde o fluxo está parado ou rodando."""
+    active: list[dict[str, Any]] = []
+    for inc in incidents:
+        if inc.get("status") not in _ACTIVE_STATUSES:
+            continue
+        event_id = str(inc["event_id"])
+        progress = event_store.read_progress(event_id)
+        last = progress[-1] if progress else {}
+        active.append(
+            {
+                "event_id": event_id,
+                "exception_type": inc.get("exception_type"),
+                "culprit_file": inc.get("culprit_file"),
+                "agent": inc.get("agent"),
+                "status": inc.get("status"),
+                "last_step": last.get("step") or inc.get("last_step"),
+                "phase": last.get("phase"),
+                "attempt": last.get("attempt"),
+                "manual": bool(last.get("manual")),
+                "updated_at": last.get("at") or inc.get("updated_at"),
+            }
+        )
+    return active[:12]
+
+
+@app.get("/api/security", dependencies=PROTECTED)
+def api_security() -> dict[str, Any]:
+    """Checagens de segurança ao vivo do daemon, sandbox, escopo e pasta de estado."""
+    return run_security_checks(SCOPE_FILE, STATE_DIR, settings)
+
+
 @app.get("/api/status", dependencies=PROTECTED)
 def api_status() -> dict[str, Any]:
     incidents = event_store.list_incidents(limit=500)
@@ -712,6 +1006,7 @@ def api_status() -> dict[str, Any]:
         "repo_problem": repo_problem(REPO_PATH, SCOPE_FILE),
         "state_problem": _state_problem(),
         "incidents": {"total": len(incidents), "by_status": by_status},
+        "active_incidents": _active_incidents(incidents),
         "last_event_at": last_event,
         "events_24h": events_24h,
         "connections": _connections_summary(),
@@ -781,12 +1076,9 @@ def api_remove_model(ref: ModelRef) -> dict[str, Any]:
     return _change_models(lambda: settings.remove_model(ref.model))
 
 
-def _scrub(text: str) -> str:
-    """Tira das mensagens de erro qualquer chave configurada (alguns provedores a repetem)."""
-    for secret in settings.secret_values():
-        if len(secret) >= 6:
-            text = text.replace(secret, "…")
-    return text[:400]
+def _scrub(text: str, *, max_chars: int = 400) -> str:
+    """Remove chaves configuradas, credenciais em URL e padrões de API key."""
+    return scrub_secrets(text, settings.secret_values(), max_chars=max_chars)
 
 
 _LLM_ERRORS = (
@@ -1024,6 +1316,7 @@ def _audit_pr_background(
             api_key=settings.get("llm_api_key"),
             llm_retries=LLM_RETRIES,
             llm_retry_wait_seconds=LLM_RETRY_WAIT_SECONDS,
+            known_secrets=tuple(settings.secret_values()),
         )
         report = proactive_auditor.audit_changeset(
             changeset,
@@ -1050,10 +1343,13 @@ def _audit_pr_background(
                 dry_run=settings.get_bool("pr_dry_run"),
                 drafts_dir=drafts_dir,
             )
-        except Exception:
+        except Exception as exc:
             # Se o GitHub falhar ao comentar, ainda guardamos o rascunho local.
-            logger.exception(
-                "Falha ao publicar comentário proativo do PR #%s (%s)", pr_number, agent.name
+            logger.warning(
+                "Falha ao publicar comentário proativo do PR #%s (%s): %s",
+                pr_number,
+                agent.name,
+                _scrub(repr(exc)),
             )
             post_report(report, dry_run=True, drafts_dir=drafts_dir)
 
@@ -1086,8 +1382,8 @@ def _run_proactive_job(
         finally:
             _count_job("running", -1)
             _job_slots.release()
-    except Exception:
-        logger.exception("Auditoria proativa do PR #%s falhou", pr_number)
+    except Exception as exc:
+        logger.error("Auditoria proativa do PR #%s falhou: %s", pr_number, _scrub(repr(exc)))
 
 
 @app.post("/webhooks/github")

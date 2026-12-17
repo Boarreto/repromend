@@ -1,0 +1,36 @@
+name: Feature request
+description: Propose a new adapter, guardrail, panel improvement, or workflow capability
+title: "[feat]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or motivation
+      description: What workflow friction or missing capability does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How should this work (CLI, agent-scope.yaml, API, or Web Panel)?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - SDK / Ingestion
+        - Orchestrator / Guardrails
+        - Docker Sandbox
+        - Proactive PR Mode
+        - Web Panel (/ui)
+        - CLI / Docs
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to open a Pull Request for this feature

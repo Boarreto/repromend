@@ -31,6 +31,7 @@ from repromend.daemon.scope.ast_mapper import (
 )
 from repromend.schemas.config import MAX_GUIDANCE_CHARS, AgentScopeConfig, SandboxConfig
 from repromend.schemas.events import ErrorEvent, ExternalDiagnosis, SandboxResult
+from repromend.sdk.sanitizer import find_secret_patterns
 
 SchemaT = TypeVar("SchemaT", bound=BaseModel)
 
@@ -196,6 +197,7 @@ class HealingOrchestrator:
         api_key: str | None = None,
         llm_retries: int = 3,
         llm_retry_wait_seconds: float = 10,
+        known_secrets: tuple[str, ...] = (),
     ) -> None:
         """`api_base` aponta o LiteLLM para outro servidor (ex.: Ollama em outra máquina,
         `http://192.168.0.10:11434`). Com `model` em `manual/...`, ninguém é chamado: os
@@ -215,6 +217,7 @@ class HealingOrchestrator:
         self._sleep = time.sleep
         self._manual_exchange: ManualLLMExchange | None = None
         self._progress = progress
+        self._known_secrets = tuple(s for s in known_secrets if s)
         self._nonce = new_nonce()
 
     def _report(self, step: str, **data: Any) -> None:
@@ -508,6 +511,12 @@ class HealingOrchestrator:
                     ast.parse(proposed_files[rel_path], filename=clean)
                 except SyntaxError as exc:
                     return f"Python inválido em {rel_path}: {exc.msg} (linha {exc.lineno})"
+            leaked = find_secret_patterns(proposed_files[rel_path], self._known_secrets)
+            if leaked:
+                return (
+                    f"Possível segredo/chave de API detectado em {rel_path} "
+                    f"({', '.join(leaked)}). Nunca grave credenciais no código."
+                )
         return None
 
     def _reproduced_expected_bug(self, result: SandboxResult, exception_type: str) -> bool:
