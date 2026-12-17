@@ -138,8 +138,25 @@ jobs:
     if: always()
     needs: [lint, tests, painel, build, demo]
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
     steps:
       - name: Todos os jobs passaram
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
+      # Uma perna da matriz cancelada (por exemplo, sem máquina macOS livre) não aparece
+      # em `needs.tests.result`, que fica `success`. Por isso confere cada job do run.
+      - name: Cada job, inclusive as pernas da matriz, terminou com sucesso
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ruins=$(gh api --paginate \
+            "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest&per_page=100" \
+            --jq '.jobs[] | select(.name != "CI ok" and .conclusion != "success")
+                  | "\(.name): \(.conclusion // .status)"')
+          if [ -n "$ruins" ]; then
+            echo "Jobs que não passaram:"
+            echo "$ruins"
+            exit 1
+          fi
       - run: echo "Tudo verde."
