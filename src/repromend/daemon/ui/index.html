@@ -4938,19 +4938,19 @@
     const CYCLE_MARKER_DOCS = [
       ["ok", "✓ OK", "Etapa concluída", "Esta fase já rodou e passou sem erro."],
       ["run", "● AO VIVO", "Executando agora", "O daemon está trabalhando nesta fase neste momento."],
-      ["warn", "● PARADO", "Aguardando ação/fila", "Fluxo pausado esperando resposta manual, modelo ou vaga na fila."],
+      ["warn", "● AGUARDANDO", "Aguardando ação/fila", "Fluxo pausado esperando resposta manual, modelo ou vaga na fila."],
       ["bad", "✕ PAROU", "Falha na etapa", "O ciclo parou aqui (erro, guardrail ou limite de tentativas)."],
       ["", "01..05", "Pendente", "Etapa futura que ainda não foi alcançada."],
       ["run", "→", "Seta de direção", "Mostra para onde o fluxo avança; tracejada animada = transição em curso."],
       ["run", "AGORA", "Passo atual", "Marca o último passo ativo na linha do tempo vertical."],
-      ["warn", "PARADO AQUI", "Ponto de pausa", "Indica exatamente em qual passo o ciclo está esperando."],
+      ["warn", "AGUARDANDO", "Ponto de espera", "Indica exatamente em qual passo o ciclo está esperando."],
       ["", "▾ / +12s", "Ordem e tempo", "Seta indica sequência cronológica e +tempo mostra duração desde o passo anterior."],
     ];
 
     const LIVE_MARKER_DOCS = [
       ["ok", "● Verde", "Tudo ok", "Daemon no ar, Docker saudável e aguardando novos erros."],
       ["run", "● Ciano", "Correndo ok", "Ciclo ativo executando testes na sandbox ou chamando o modelo."],
-      ["warn", "● Dourado", "Parado / Atenção", "Aguardando JSON manual, vaga na fila, retry de modelo ou chave."],
+      ["warn", "● Dourado", "Espera / Atenção", "Aguardando JSON manual, vaga na fila, retry de modelo ou chave."],
       ["bad", "● Vermelho", "Problema / Falha", "Docker fora do ar ou etapa encerrada com erro/guardrail."],
       ["run", "→", "Destino no feed", "Separa a etapa executada do incidente correspondente (clique para abrir)."],
     ];
@@ -4958,7 +4958,7 @@
     const STEP_STATE_TITLES = {
       done: "OK — etapa concluída sem erros",
       active: "AO VIVO — etapa executando neste momento",
-      waiting: "PARADO — aguardando resposta do modelo ou vaga na fila",
+      waiting: "Aguardando resposta do modelo ou vaga na fila",
       failed: "PAROU — o ciclo foi interrompido com falha nesta etapa",
       "": "PENDENTE — etapa ainda não alcançada",
     };
@@ -4980,7 +4980,7 @@
     function liveStepLabel(status, lastStep, phase, attempt, manual) {
       if (status === "queued") return "Na fila · aguardando vaga";
       if (status === "waiting_llm") {
-        return manual ? "Parado · aguardando JSON manual" : "Aguardando resposta do modelo";
+        return manual ? "Aguardando o JSON manual" : "Aguardando resposta do modelo";
       }
       if (lastStep === "sandbox_started") {
         const p = phase === "red" ? "RED" : phase === "green" ? `GREEN #${attempt || 1}` : "sandbox";
@@ -5021,7 +5021,7 @@
         return {
           tone: "warn",
           pulse: true,
-          text: `Parado em ${where} · ${label}${elapsedTxt}`,
+          text: `Em ${where} · ${label}${elapsedTxt}`,
         };
       }
       const activePhase = (phases.find(([, st]) => st === "active") || [])[0] || "Execução";
@@ -5046,7 +5046,7 @@
       const stepLabels = {
         done: ["✓", "OK"],
         active: [null, "AO VIVO"],
-        waiting: [null, "PARADO"],
+        waiting: [null, "AGUARDANDO"],
         failed: ["✕", "PAROU"],
       };
       const items = [];
@@ -5202,7 +5202,7 @@
               : "Passo mais recente em execução ao vivo",
           },
             el("span", { class: "live-beacon pulsing", "aria-hidden": "true" }),
-            tone === "warn" ? "PARADO AQUI" : "AGORA") : null),
+            tone === "warn" ? "AGUARDANDO" : "AGORA") : null),
         el("div", { class: "info" }, describe(entry)),
         extra);
     }
@@ -6115,7 +6115,7 @@
         const waitingCount = activeList.filter((a) => a.status === "waiting_llm" || a.status === "queued").length;
         stripTone = waitingCount === activeList.length ? "warn" : "run";
         stripText = waitingCount === activeList.length
-          ? `Ao vivo · ${waitingCount} ciclo(s) parado(s) aguardando resposta/fila`
+          ? `Ao vivo · ${waitingCount} ciclo(s) aguardando resposta/fila`
           : `Ao vivo · ${activeList.length} ciclo(s) em andamento (tudo correndo ok)`;
       }
 
@@ -6150,7 +6150,7 @@
             type: "button",
             class: `live-pill ${isWait ? "warn" : "run"}`,
             title: isWait
-              ? `Parado neste ponto (${where}) · clique para abrir o incidente`
+              ? `Aguardando neste ponto (${where}) · clique para abrir o incidente`
               : `Rodando agora (${where}) · clique para acompanhar`,
             onclick: () => { selected = item.event_id; openKeys.clear(); showView("incidents"); },
           },
