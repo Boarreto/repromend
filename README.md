@@ -1,40 +1,70 @@
 # ReproMend
 
-<p align="center"><strong>English</strong> · <a href="README.pt-BR.md">Português (Brasil)</a></p>
+<p align="center"><a href="README.md"><strong>English</strong></a> · <a href="README.pt-BR.md">Português (Brasil)</a></p>
 
-<p align="center"><img src="docs/assets/repromend.gif" width="640" alt="Pixel art animation: a bug enters a module, the agent reproduces the failure in a test (RED), fixes it and passes lint, unit, and contract tests (GREEN), and delivers a Pull Request." /></p>
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg?logo=python&logoColor=white" alt="Python 3.11 or newer">
+  <img src="https://img.shields.io/badge/status-pre--release-orange.svg" alt="Pre-release">
+  <a href="https://github.com/Boarreto/repromend/issues"><img src="https://img.shields.io/github/issues/Boarreto/repromend" alt="GitHub issues"></a>
+</p>
 
-> **Open-source autonomous real-time debugging guardian with declarative per-module scope.**
+<p align="center"><img src="docs/assets/repromend-banner.svg" width="100%" alt="ReproMend: debug incidents, prove fixes, ship with confidence." /></p>
 
-**ReproMend** is an open-source, self-hosted, telemetry- and LLM-agnostic alternative to proprietary tools such as *Sentry Seer Autofix* and *Datadog Bits Code*.
+> **Turn application errors into tested, reviewable pull requests.**
 
-Instead of exposing your entire repository to a generic agent, you assign **specialist agents to specific modules** of your codebase (e.g., `inventory`, `orders`, `billing`) through a declarative file (`agent-scope.yaml`). Each agent learns the invariants of its domain, listens to unhandled exceptions in real time, reproduces the bug inside an **isolated Docker sandbox with ephemeral Postgres**, validates the fix against unit and contract tests, and opens an **auditable Pull Request on GitHub**.
+ReproMend is a self-hosted debugging agent for Python ASGI applications. It captures unhandled exceptions, assigns each incident to an agent scoped to the affected module, reproduces the failure in an isolated Docker sandbox, and proposes a fix only after the regression test and project checks pass.
 
----
+You choose the model provider and define what each agent can read or change in `agent-scope.yaml`. Every fix is delivered as a GitHub pull request or a local draft for human review; ReproMend never merges changes automatically.
 
-## Status — v0.3.1, pre-release
+**At a glance:** Python 3.11+ · FastAPI/Starlette · Docker · pytest · LiteLLM-supported models or manual mode
 
-The full healing cycle has already run on a real incident in a pilot ERP (Python/FastAPI + PostgreSQL): the SDK captured the error, the module agent reproduced the bug in a failing test (RED), the fix passed lint, reproduction, unit, and contract tests inside the sandbox (GREEN), and the PR draft was generated. In the [demo](examples/demo/), the same cycle opened a real Pull Request on GitHub containing both the regression test and the fix.
+### How it works
 
-With an API model (Gemini, via LiteLLM), the cycle ran end-to-end on a three-module test project with one bug per module: the model wrote the reproduction test, the fix passed in the sandbox, and the PR draft came out unattended. Early runs showed that a test that merely calls the function lets through a fix that swallows the error; since then, reproduction tests must assert the expected outcome and are rejected without `assert` or `pytest.raises`.
+<p align="center"><img src="docs/assets/incident-workflow.svg" width="100%" alt="Four steps: capture an exception, reproduce it with a failing test, validate the fix in Docker, and deliver a pull request draft for review." /></p>
 
-Not yet validated end-to-end: running the full cycle with a local model (Ollama), and running the **proactive PR mode** end-to-end with real Docker, an LLM, and a live GitHub Pull Request (tracked in issue #4). In the pilot and demo, answers can also be supplied in **manual mode**.
-
-What exists today:
-
-- **SDK (`repromend.sdk`):** ASGI middleware that captures unhandled exceptions, redacts sensitive fields, and dispatches events to the daemon without slowing down the application.
-- **Daemon (`repromend.daemon`):** `POST /events`, fingerprint deduplication with cooldown, incident history in `.repromend/`, token authentication, GitHub PR webhook ingestion (`POST /webhooks/github`), and Sentry webhook ingestion (`POST /ingest/sentry`) with defensive redaction at entry.
-- **Module-scoped context:** each agent declares `owner_paths` and `read_only_context` in `agent-scope.yaml`; the model receives the module's code (always placing the culprit file first) and only the public AST signatures of dependencies.
-- **Sandbox:** clean clone at the incident's `commit_sha`, internal Docker network (`internal=True`), `cap_drop=ALL`, ephemeral `tmpfs` PostgreSQL, and per-command timeouts.
-- **RED/GREEN loop:** structured outputs (Pydantic) via LiteLLM, mandatory bug reproduction, scope guardrails, and per-module invariant memory.
-- **Proactive PR mode (`repromend audit-pr`):** audits Pull Request diffs per module against learned invariants and edge cases in the sandbox before merge, via CLI, GitHub webhook, or reusable GitHub Action ([`examples/proactive/`](examples/proactive/README.md)).
-- **Third-party outage triage:** timeouts, rate limits (HTTP 429), upstream 5xx outages, auth rejections, and unreachable databases (such as a paused free-tier Supabase instance) are not treated as code bugs — they turn into a clear diagnosis with an actionable next step, without calling the LLM, spinning up a sandbox, or opening a PR.
-- **Delivery:** GitHub Pull Request with the regression test and patch, or a local Markdown draft in *dry-run* mode.
-- **Alerts:** one webhook notification per incident outcome (external outage, fix ready, unfixed, or cycle error) with ready-to-send messaging text.
-- **Web Panel (`/ui`):** live dashboard, filtered incident list, RED/GREEN timeline, sandbox command outputs, LLM exchanges, Connections manager, and PR drafts, refreshed every 2 s.
+[Try the demo](examples/demo/README.md) · [Read the architecture](docs/ARCHITECTURE.md) · [Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/Boarreto/repromend/issues)
 
 ---
 
+## Project status — v0.3.1 pre-release
+
+The healing cycle has been exercised on a pilot ERP incident and in the included demo. In the demo, ReproMend captured the exception, generated a regression test, validated the proposed fix in the sandbox, and produced a local pull request draft. API-backed model runs have also completed on a three-module test project.
+
+The project is still evolving. End-to-end validation with a local model and the proactive PR workflow against a live GitHub pull request are not yet complete. See the [roadmap](docs/ROADMAP.md) for planned work.
+
+## Why ReproMend
+
+- **Scoped by design:** assign agents to specific modules with `owner_paths`; provide dependencies as read-only context.
+- **Prove before proposing:** a fix must pass the regression test, lint, and configured unit and contract tests in a clean sandbox.
+- **Run on your infrastructure:** self-host the daemon and choose your LLM provider, or use manual mode without an API key.
+- **Review every change:** receive a GitHub pull request or local draft; ReproMend does not auto-merge.
+- **Triage external failures:** identify common upstream outages and send actionable webhook alerts without invoking the LLM.
+
+<p align="center"><img src="docs/assets/module-scope.svg" width="100%" alt="A module agent can change its owned files and receives read-only context from neighboring modules." /></p>
+
+## Capabilities
+
+- **SDK (`repromend.sdk`):** ASGI middleware captures unhandled exceptions, redacts sensitive fields, and reports incidents without delaying the application response.
+- **Daemon (`repromend.daemon`):** authenticated event intake, fingerprint-based deduplication, incident history, GitHub PR webhooks, and Sentry ingestion.
+- **Module-scoped context:** each agent declares `owner_paths` and `read_only_context` in `agent-scope.yaml`; dependency context is limited to public AST signatures.
+- **Isolated validation:** clone at the incident commit, internal Docker network, dropped capabilities, command timeouts, and optional ephemeral PostgreSQL.
+
+<p align="center"><img src="docs/assets/docker-sandbox.svg" width="100%" alt="A clean repository clone is validated in an isolated Docker sandbox with optional temporary PostgreSQL and no internet access by default." /></p>
+- **RED/GREEN workflow:** structured model responses, required regression reproduction, scope guardrails, and learned module invariants.
+- **Proactive PR review:** `repromend audit-pr` and GitHub integration audit changes against module invariants before merge.
+- **Incident triage and alerts:** classify common third-party failures and send outcome notifications through a configurable webhook.
+- **Web panel (`/ui`):** follow incident progress, sandbox output, model exchanges, connections, and PR drafts.
+
+## Contents
+
+- [Try it in 5 minutes](#try-it-in-5-minutes)
+- [Getting started](#getting-started-powershell)
+- [Security](#security)
+- [Known limitations](#known-limitations)
+- [Documentation and roadmap](#documentation--roadmaps-portuguese)
+
+---
 ## Repository structure
 
 ```text
@@ -70,6 +100,8 @@ repromend/
 ## Try it in 5 minutes
 
 The [`examples/demo`](examples/demo) directory ships an inventory API with an intentional bug (division by zero when querying stock coverage for a product with zero sales), an agent scoped to the inventory module, and contract tests with a neighboring module. The [walkthrough](examples/demo/README.md) starts the daemon and API, triggers the error, and shows the RED/GREEN healing loop in the panel all the way to the PR draft. No LLM key is required: in manual mode, the demo includes pre-built answers.
+
+<p align="center"><img src="docs/assets/repromend.gif" width="640" alt="The demo animation shows a bug reproduced, fixed, tested, and prepared for review." /></p>
 
 ## Getting started (PowerShell)
 
