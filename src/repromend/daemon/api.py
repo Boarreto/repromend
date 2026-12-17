@@ -65,9 +65,9 @@ from repromend.sdk.sanitizer import (
     mask_personal_data,
     mask_personal_values,
     redact_body,
+    redact_message,
     redact_secret_patterns,
     redact_value,
-    scrub_secrets,
     strip_url_secrets,
 )
 
@@ -1078,7 +1078,7 @@ def api_remove_model(ref: ModelRef) -> dict[str, Any]:
 
 def _scrub(text: str, *, max_chars: int = 400) -> str:
     """Remove chaves configuradas, credenciais em URL e padrões de API key."""
-    return scrub_secrets(text, settings.secret_values(), max_chars=max_chars)
+    return redact_message(text, settings.secret_values(), max_chars=max_chars)
 
 
 _LLM_ERRORS = (
