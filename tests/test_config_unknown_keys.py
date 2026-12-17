@@ -57,8 +57,7 @@ def test_valid_config_still_loads():
             "enabeld",
         ),
         (
-            lambda data: data["agents"][0].update(
-                external_services=[
+            lambda data: data.update(external_services=[
                     {
                         "name": "stripe",
                         "hots": ["api.stripe.com"],
