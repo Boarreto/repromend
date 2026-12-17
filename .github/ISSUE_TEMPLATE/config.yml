@@ -1,5 +1,8 @@
-blank_issues_enabled: false
+blank_issues_enabled: true
 contact_links:
-  - name: Security vulnerability
+  - name: Security Vulnerability (Private Report)
     url: https://github.com/Boarreto/repromend/security/advisories/new
-    about: Private report. Don't open a public issue for a vulnerability.
+    about: Please report security issues privately instead of opening a public issue.
+  - name: Master Roadmap
+    url: https://github.com/Boarreto/repromend/blob/main/docs/ROADMAP.md
+    about: See planned milestones and open areas for community contribution.
