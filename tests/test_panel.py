@@ -3,6 +3,7 @@
 # Provided "AS IS", without warranty of any kind. See LICENSE.
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -109,6 +110,21 @@ def test_ui_and_incident_endpoints(client: TestClient) -> None:
     assert client.get("/api/incidents").json() == {"incidents": []}
     assert client.get("/api/incidents/nope").status_code == 404
     assert client.get("/api/info").json()["agents"] == ["estoque-guardian"]
+
+
+def test_ui_page_loads_no_external_resources(client: TestClient) -> None:
+    page = client.get("/ui")
+    assert page.status_code == 200
+    # O daemon roda em 127.0.0.1, muitas vezes sem internet: abrir o painel
+    # não pode pedir nada fora (fontes incluídas). Link <a> que a pessoa
+    # clica se quiser pode; recurso que o navegador carrega sozinho, não.
+    external = re.findall(
+        r'<(?:link|script|img|iframe)\b[^>]*\b(?:href|src)="(https?://[^"]+)"',
+        page.text,
+    )
+    assert external == []
+    assert "fonts.googleapis.com" not in page.text
+    assert "fonts.gstatic.com" not in page.text
 
 
 def test_ingest_rejects_unsafe_event_id(client: TestClient) -> None:
