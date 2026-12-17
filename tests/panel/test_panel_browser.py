@@ -414,6 +414,33 @@ def test_no_diff_button_without_a_fix(panel_page: Page, panel_url: str) -> None:
     expect(panel_page.get_by_role("button", name="Ver diff")).to_have_count(0)
 
 
+def test_incident_search_and_date_filters_and_guardians_card(
+    panel_page: Page,
+    panel_url: str,
+) -> None:
+    """Busca por texto, filtro de datas em Incidentes e card de guardiões no Início."""
+    panel_page.goto(f"{panel_url}/ui")
+    expect(panel_page.locator("#guardians")).to_be_visible()
+    expect(panel_page.locator("#guardians")).to_contain_text("estoque-guardian")
+
+    panel_page.locator("#tab-incidents").click()
+    expect(panel_page.locator("#list .item")).to_have_count(14)
+
+    panel_page.locator("#filter-q").fill("TimeoutError")
+    expect(panel_page.locator("#list .item")).to_have_count(1)
+    expect(panel_page.locator("#list .item").first).to_contain_text("TimeoutError")
+
+    panel_page.locator("#filter-clear").click()
+    expect(panel_page.locator("#list .item")).to_have_count(14)
+
+    panel_page.locator("#filter-from").fill("2099-01-01")
+    expect(panel_page.locator("#list .item")).to_have_count(0)
+    expect(panel_page.locator("#list")).to_contain_text("Nenhum incidente com este filtro.")
+
+    panel_page.locator("#filter-clear").click()
+    expect(panel_page.locator("#list .item")).to_have_count(14)
+
+
 def test_incident_list_is_keyboard_accessible_and_keeps_focus(
     panel_page: Page, panel_url: str
 ) -> None:

@@ -48,7 +48,7 @@ from repromend.daemon.scope.ast_mapper import build_scope_context, match_agent_f
 from repromend.daemon.settings import FIELDS as SETTINGS_FIELDS
 from repromend.daemon.settings import SettingsStore
 from repromend.daemon.state_dir import protect_state_dir, state_problem
-from repromend.daemon.storage import EventStore, is_safe_event_id
+from repromend.daemon.storage import EventStore, is_safe_event_id, parse_date_bound
 from repromend.daemon.triage import external_fingerprint, triage_event
 from repromend.daemon.vcs.github_pr import GitHubPRCreator, PRResult
 from repromend.daemon.vcs.pr_commenter import post_report
@@ -509,8 +509,71 @@ def info() -> dict[str, Any]:
 
 
 @app.get("/api/incidents", dependencies=PROTECTED)
-def api_incidents(limit: int = 50) -> dict[str, list[dict[str, Any]]]:
-    return {"incidents": event_store.list_incidents(limit=limit)}
+def api_incidents(
+    limit: int = 50,
+    since: str | None = None,
+    until: str | None = None,
+    q: str | None = None,
+    agent: str | None = None,
+    status: str | None = None,
+) -> dict[str, list[dict[str, Any]]]:
+    try:
+        since_dt = parse_date_bound(since, end_of_day=False) if since else None
+        until_dt = parse_date_bound(until, end_of_day=True) if until else None
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422, detail="Data inválida: use YYYY-MM-DD ou ISO-8601."
+        ) from exc
+    if since_dt is not None and until_dt is not None and since_dt > until_dt:
+        raise HTTPException(
+            status_code=422,
+            detail="A data inicial (since) não pode ser maior que a final (until).",
+        )
+    bounded = min(max(1, limit), 500)
+    return {
+        "incidents": event_store.list_incidents(
+            limit=bounded,
+            since=since_dt,
+            until=until_dt,
+            query=q,
+            agent=agent,
+            status=status,
+        )
+    }
+
+
+@app.get("/api/agents", dependencies=PROTECTED)
+def api_agents() -> dict[str, list[dict[str, Any]]]:
+    """Agentes declarados no agent-scope.yaml com o escopo e a memória de invariantes."""
+    try:
+        config = load_scope_config(SCOPE_FILE)
+    except SCOPE_ERRORS:
+        return {"agents": []}
+    return {
+        "agents": [
+            {
+                "name": agent.name,
+                "owner_paths": list(agent.owner_paths),
+                "read_only_context": list(agent.read_only_context),
+                "lint_command": agent.lint_command,
+                "guidance": list(agent.guidance),
+                "proactive": {
+                    "enabled": agent.proactive.enabled,
+                    "trigger_on_pr": agent.proactive.trigger_on_pr,
+                    "max_edge_tests_per_pr": agent.proactive.max_edge_tests_per_pr,
+                },
+                "memory": event_store.read_agent_memory(agent.name),
+            }
+            for agent in config.agents
+        ]
+    }
+
+
+@app.get("/api/proactive", dependencies=PROTECTED)
+def api_proactive(limit: int = 20) -> dict[str, list[dict[str, Any]]]:
+    """Relatórios de auditoria proativa de Pull Requests salvos na pasta de estado."""
+    bounded = min(max(1, limit), 100)
+    return {"reports": event_store.list_proactive_reports(limit=bounded)}
 
 
 @app.get("/api/incidents/{event_id}", dependencies=PROTECTED)

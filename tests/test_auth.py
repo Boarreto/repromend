@@ -18,7 +18,14 @@ from repromend.schemas.events import ErrorEvent
 from repromend.sdk.middleware import ReproMendMiddleware
 
 TOKEN = "s3cret-token-for-tests-0123456789"
-PROTECTED = ["/api/info", "/api/incidents", "/api/incidents/nope", "/incidents"]
+PROTECTED = [
+    "/api/info",
+    "/api/incidents",
+    "/api/incidents/nope",
+    "/api/agents",
+    "/api/proactive",
+    "/incidents",
+]
 
 
 @pytest.fixture(autouse=True)

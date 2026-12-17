@@ -2798,6 +2798,136 @@
       margin-top: 4px;
     }
 
+    /* Busca e filtro de datas na lista de incidentes */
+    .list-tools {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px 12px 10px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .list-tools input[type="search"],
+    .list-tools input[type="date"] {
+      width: 100%;
+      font: 12px var(--rm-font-sans);
+      padding: 6px 8px;
+      border-radius: var(--rm-radius-sm);
+      border: 1px solid var(--line);
+      background: var(--rm-bg-surface-2);
+      color: var(--ink);
+    }
+
+    .list-tools input[type="date"] {
+      font-family: var(--rm-font-mono);
+      font-size: 11px;
+    }
+
+    .list-tools input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .date-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+      gap: 6px;
+      align-items: end;
+    }
+
+    .date-field {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+
+    .date-clear {
+      font: 500 11px var(--rm-font-sans);
+      padding: 6px 8px;
+      border-radius: var(--rm-radius-sm);
+      border: 1px solid var(--line);
+      background: none;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .date-clear:hover {
+      color: var(--ink);
+      border-color: var(--rm-border-active);
+    }
+
+    .date-clear[hidden] {
+      display: none;
+    }
+
+    /* Guardiões, memória de invariantes e auditorias proativas no Início */
+    #guardians {
+      margin-top: 14px;
+    }
+
+    #guardians[hidden] {
+      display: none;
+    }
+
+    .guardian-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .guardian-item {
+      background: var(--rm-bg-surface-2);
+      border: 1px solid var(--line);
+      border-radius: var(--rm-radius-md);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .guardian-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .guardian-name {
+      font: 600 13px var(--rm-font-mono);
+      color: var(--ink);
+    }
+
+    .guardian-paths {
+      font: 11px var(--rm-font-mono);
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+
+    .memory-list {
+      margin: 0;
+      padding-left: 16px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .proactive-section {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+
+    .proactive-section h3 {
+      font: 600 13px var(--rm-font-display);
+      margin: 0 0 8px;
+    }
+
     @media (max-width: 860px) {
       body {
         grid-template-columns: minmax(0, 1fr);
@@ -2934,12 +3064,21 @@
       <h2 class="section-title">Situação do sistema</h2>
       <section id="status" aria-label="Situação do daemon" aria-live="polite"></section>
       <div class="card" id="activity"></div>
+      <div class="card" id="guardians" hidden></div>
     </section>
     <div class="chart-tip" id="chart-tip" role="tooltip" hidden></div>
     <section id="connections" class="hide" role="tabpanel" aria-labelledby="tab-connections"></section>
     <main id="incidents" class="hide" role="tabpanel" aria-labelledby="tab-incidents">
       <div class="list-col">
         <div id="filters" role="group" aria-label="Filtrar incidentes"></div>
+        <div id="incident-search" class="list-tools" role="search" aria-label="Buscar e filtrar por data">
+          <input type="search" id="filter-q" placeholder="Buscar erro, arquivo ou agente…" aria-label="Buscar incidentes" autocomplete="off">
+          <div class="date-row">
+            <label class="date-field">De<input type="date" id="filter-from" aria-label="Data inicial"></label>
+            <label class="date-field">Até<input type="date" id="filter-to" aria-label="Data final"></label>
+            <button type="button" class="date-clear" id="filter-clear" hidden>Limpar</button>
+          </div>
+        </div>
         <nav id="list" aria-label="Incidentes" aria-busy="true"></nav>
       </div>
       <section id="detail">
@@ -3279,7 +3418,7 @@
 
     // Filtro da lista de incidentes. `outcome` vem dos chips; `agent` e `day` chegam por
     // clique no dashboard e aparecem como chip removível.
-    const listFilter = { outcome: "all", agent: null, day: null };
+    const listFilter = { outcome: "all", agent: null, day: null, q: "", from: "", to: "" };
     const FILTER_CHIPS = [
       { key: "all", label: "Todos" },
       { key: "failed", label: "Precisam de você" },
@@ -3288,22 +3427,71 @@
       { key: "external", label: "Externos" },
     ];
 
+    function syncSearchControls() {
+      const qEl = document.getElementById("filter-q");
+      const fromEl = document.getElementById("filter-from");
+      const toEl = document.getElementById("filter-to");
+      const clearEl = document.getElementById("filter-clear");
+      if (qEl && qEl.value !== listFilter.q) qEl.value = listFilter.q;
+      if (fromEl && fromEl.value !== listFilter.from) fromEl.value = listFilter.from;
+      if (toEl && toEl.value !== listFilter.to) toEl.value = listFilter.to;
+      if (clearEl) clearEl.hidden = !(listFilter.q || listFilter.from || listFilter.to);
+    }
+
+    function localDayBound(ymd, endOfDay) {
+      const parts = ymd.split("-").map(Number);
+      if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+      return endOfDay
+        ? new Date(parts[0], parts[1] - 1, parts[2], 23, 59, 59, 999)
+        : new Date(parts[0], parts[1] - 1, parts[2], 0, 0, 0, 0);
+    }
+
     function openIncidents(filter = {}) {
-      Object.assign(listFilter, { outcome: "all", agent: null, day: null }, filter);
+      Object.assign(listFilter, { outcome: "all", agent: null, day: null, q: "", from: "", to: "" }, filter);
+      syncSearchControls();
       selected = null;
       openKeys.clear();
       showView("incidents");
     }
 
-    function matchesFilter(inc) {
-      if (listFilter.outcome !== "all" && outcomeOf(inc.status) !== listFilter.outcome) return false;
+    function matchesQueryAndDate(inc) {
       if (listFilter.agent && (inc.agent || "sem agente") !== listFilter.agent) return false;
       if (listFilter.day && !(inc.timestamp && dayKey(new Date(inc.timestamp)) === listFilter.day.key)) return false;
+      if (listFilter.from || listFilter.to) {
+        if (!inc.timestamp) return false;
+        const ts = new Date(inc.timestamp);
+        if (listFilter.from) {
+          const bound = localDayBound(listFilter.from, false);
+          if (bound && ts < bound) return false;
+        }
+        if (listFilter.to) {
+          const bound = localDayBound(listFilter.to, true);
+          if (bound && ts > bound) return false;
+        }
+      }
+      if (listFilter.q) {
+        const needle = listFilter.q.trim().toLowerCase();
+        if (needle) {
+          const hay = [
+            inc.event_id, inc.exception_type, inc.exception_message,
+            inc.culprit_file, inc.culprit_function, inc.agent,
+          ].filter(Boolean).join(" ").toLowerCase();
+          if (!hay.includes(needle)) return false;
+        }
+      }
       return true;
     }
 
+    function matchesFilter(inc) {
+      if (listFilter.outcome !== "all" && outcomeOf(inc.status) !== listFilter.outcome) return false;
+      return matchesQueryAndDate(inc);
+    }
+
     function renderFilters(incidents) {
-      const count = (key) => incidents.filter((inc) => key === "all" || outcomeOf(inc.status) === key).length;
+      const scopedBase = (listFilter.q || listFilter.from || listFilter.to)
+        ? incidents.filter(matchesQueryAndDate)
+        : incidents;
+      const count = (key) => scopedBase.filter((inc) => key === "all" || outcomeOf(inc.status) === key).length;
       const chips = FILTER_CHIPS.map((chip) => el("button", {
         type: "button", class: "chip", "aria-pressed": String(listFilter.outcome === chip.key),
         onclick: () => { listFilter.outcome = chip.key; selected = null; loadList().then(loadDetail); },
@@ -3318,6 +3506,7 @@
         }, `${kind}: ${value}`, el("span", { "aria-hidden": "true" }, "×")));
       }
       document.getElementById("filters").replaceChildren(...chips);
+      syncSearchControls();
     }
 
     async function loadList() {
@@ -3481,7 +3670,7 @@
       const cards = [];
       cards.push(el("div", { class: "card" },
         el("div", { class: "detail-head" }, badge(detail.status),
-          el("div", { class: "detail-actions" }, diffButton(detail), replayButton(detail))),
+          el("div", { class: "detail-actions" }, summaryButton(detail), diffButton(detail), replayButton(detail))),
         el("p", { class: "title" }, `${ev.exception_type}: ${ev.exception_message}`),
         el("dl", {},
           el("dt", {}, "onde"), el("dd", {}, `${ev.culprit_file}:${ev.culprit_function}`),
@@ -3567,6 +3756,40 @@
     function patchesOf(detail) {
       const out = detail.outcome && detail.outcome.outcome;
       return out && Object.keys(out.patches || {}).length ? out.patches : null;
+    }
+
+    function buildIncidentMarkdown(detail) {
+      const ev = detail.event;
+      const out = detail.outcome && detail.outcome.outcome;
+      const lines = [
+        `### ${ev.exception_type}: ${ev.exception_message}`,
+        `- **Status:** ${STATUS[detail.status] || detail.status}`,
+        `- **Origem:** \`${ev.culprit_file}:${ev.culprit_function}\``,
+        `- **Commit:** \`${ev.commit_sha}\` · **Ambiente:** ${ev.environment}`,
+        `- **Evento:** \`${ev.event_id}\` · **Fingerprint:** \`${ev.fingerprint}\``,
+      ];
+      if (out) {
+        if (out.root_cause) lines.push(`- **Causa raiz:** ${out.root_cause}`);
+        if (out.learned_invariant) lines.push(`- **Invariante:** ${out.learned_invariant}`);
+        const files = Object.keys(out.patches || {});
+        if (files.length) lines.push(`- **Arquivos:** ${files.map((f) => `\`${f}\``).join(", ")}`);
+      }
+      return lines.join("\n");
+    }
+
+    function summaryButton(detail) {
+      return el("button", {
+        type: "button", class: "replay diff-toggle",
+        title: "Copia um resumo em Markdown para colar em issues ou mensagens",
+        onclick: async () => {
+          try {
+            await navigator.clipboard.writeText(buildIncidentMarkdown(detail));
+            toast("Resumo em Markdown copiado.");
+          } catch (_) {
+            toast("Não foi possível copiar para a área de transferência.", true);
+          }
+        },
+      }, "Copiar resumo");
     }
 
     function diffButton(detail) {
@@ -3703,7 +3926,7 @@
     async function refresh() {
       if (view === "home") {
         // Em paralelo: cada bloco sai do skeleton quando o próprio dado chega.
-        await Promise.all([loadStatus(), loadActivity(), loadDashboard()]);
+        await Promise.all([loadStatus(), loadActivity(), loadDashboard(), loadGuardians()]);
         return;
       }
       await loadStatus();
@@ -4228,6 +4451,68 @@
             `${e.exception_type} · ${e.event_id}`))))
           : el("div", { class: "info" }, "Nada ainda. Quando a aplicação mandar um erro, cada passo do agente aparece aqui."),
         ...(pager ? [pager] : []));
+    }
+
+    // ---------- Guardiões, Memória de Módulo e Auditorias Proativas ----------
+
+    const GUARDIANS_REFRESH_MS = 10_000;
+    let guardiansLoadedAt = 0;
+
+    function renderGuardians(agents, reports) {
+      const box = document.getElementById("guardians");
+      if (!agents.length && !reports.length) {
+        box.hidden = true;
+        return;
+      }
+      box.hidden = false;
+      const children = [
+        el("h2", {}, "Guardiões & Memória de Módulo"),
+      ];
+      if (agents.length) {
+        children.push(el("div", { class: "guardian-grid" }, agents.map((a) => el("div", { class: "guardian-item" },
+          el("div", { class: "guardian-head" },
+            el("span", { class: "guardian-name" }, a.name),
+            a.proactive && a.proactive.enabled
+              ? el("span", { class: "badge s-fixed" }, "PR proativo")
+              : el("span", { class: "badge s-running" }, "reativo")),
+          el("div", { class: "guardian-paths" }, `escopo: ${a.owner_paths.join(", ")}`),
+          a.read_only_context.length
+            ? el("div", { class: "guardian-paths" }, `só leitura: ${a.read_only_context.join(", ")}`)
+            : null,
+          a.memory.length
+            ? el("ul", { class: "memory-list" }, a.memory.slice(-4).map((note) => el("li", {}, note)))
+            : el("div", { class: "info" }, "Sem invariantes salvos ainda."),
+          el("div", { class: "actions", style: "margin-top:auto" },
+            el("button", {
+              type: "button", class: "secondary",
+              onclick: () => openIncidents({ agent: a.name }),
+            }, "Ver incidentes")),
+        ))));
+      }
+      if (reports.length) {
+        children.push(el("div", { class: "proactive-section" },
+          el("h3", {}, "Auditorias proativas de PR"),
+          el("ul", { class: "feed" }, reports.slice(0, 8).map((r) => el("li", {},
+            el("span", { class: "when" }, time(r.updated_at)),
+            el("b", {}, r.pr_number ? `PR #${r.pr_number}` : "local"),
+            el("span", {}, `${r.agent_name} · ${r.status} · ${(r.findings || []).length} achado(s)`),
+          )))));
+      }
+      box.replaceChildren(...children);
+    }
+
+    async function loadGuardians(force = false) {
+      if (!force && Date.now() - guardiansLoadedAt < GUARDIANS_REFRESH_MS) return;
+      try {
+        const [ag, pr] = await Promise.all([
+          getJson("/api/agents"),
+          getJson("/api/proactive?limit=10"),
+        ]);
+        guardiansLoadedAt = Date.now();
+        renderGuardians(ag.agents || [], pr.reports || []);
+      } catch (_) {
+        // Sem resposta do daemon: mantém oculto sem deixar skeleton.
+      }
     }
 
     // ---------- Abas ----------
@@ -5293,6 +5578,25 @@
     renderFiltersSkeleton();
     renderListSkeleton();
     renderDetailSkeleton();
+    const onFilterChange = () => {
+      listFilter.q = document.getElementById("filter-q").value;
+      listFilter.from = document.getElementById("filter-from").value;
+      listFilter.to = document.getElementById("filter-to").value;
+      syncSearchControls();
+      selected = null;
+      loadList().then(loadDetail);
+    };
+    document.getElementById("filter-q").oninput = onFilterChange;
+    document.getElementById("filter-from").onchange = onFilterChange;
+    document.getElementById("filter-to").onchange = onFilterChange;
+    document.getElementById("filter-clear").onclick = () => {
+      listFilter.q = "";
+      listFilter.from = "";
+      listFilter.to = "";
+      syncSearchControls();
+      selected = null;
+      loadList().then(loadDetail);
+    };
     loadInfo();
     renderView();
     setInterval(refresh, 2000);
