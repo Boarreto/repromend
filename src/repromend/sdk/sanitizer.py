@@ -57,7 +57,7 @@ def _has_sensitive_key(text: object, extra_keys: set[str] | None) -> bool:
 
 # Padrões de chaves de API, tokens, JWTs e blocos de chave privada que podem aparecer
 # em mensagens de exceção, corpos genéricos ou código proposto pelo LLM.
-_SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+_LEAK_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "chave privada PEM",
         re.compile(
@@ -111,19 +111,19 @@ def redact_secret_patterns(text: str) -> str:
     if not text:
         return text
     cleaned = text
-    for _, pattern in _SECRET_PATTERNS:
+    for _, pattern in _LEAK_PATTERNS:
         cleaned = pattern.sub("[REDACTED]", cleaned)
     return cleaned
 
 
-def find_secret_patterns(text: str, extra_secrets: Iterable[str] = ()) -> list[str]:
+def find_leak_patterns(text: str, extra_secrets: Iterable[str] = ()) -> list[str]:
     """Devolve rótulos dos segredos encontrados em `text` (sem devolver o valor do segredo)."""
     if not text:
         return []
     found: list[str] = []
     if _URL_WITH_USERINFO.search(text):
         found.append("credencial em URL")
-    for label, pattern in _SECRET_PATTERNS:
+    for label, pattern in _LEAK_PATTERNS:
         if pattern.search(text):
             found.append(label)
     for secret in extra_secrets:
@@ -133,7 +133,7 @@ def find_secret_patterns(text: str, extra_secrets: Iterable[str] = ()) -> list[s
     return found
 
 
-def scrub_secrets(text: str, known_secrets: Iterable[str] = (), *, max_chars: int = 400) -> str:
+def redact_message(text: str, known_secrets: Iterable[str] = (), *, max_chars: int = 400) -> str:
     """Remove valores conhecidos, segredos de URL e padrões de chave de API de uma mensagem."""
     cleaned = text
     for secret in known_secrets:

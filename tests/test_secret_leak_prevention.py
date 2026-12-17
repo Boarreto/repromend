@@ -18,11 +18,11 @@ from repromend.daemon.vcs.github_pr import GitHubPRCreator
 from repromend.schemas.config import AgentScopeConfig, TestCommandsConfig
 from repromend.schemas.events import ErrorEvent, StackFrame
 from repromend.sdk.sanitizer import (
-    find_secret_patterns,
+    find_leak_patterns,
     redact_body,
+    redact_message,
     redact_secret_patterns,
     redact_value,
-    scrub_secrets,
     strip_url_secrets,
 )
 
@@ -69,7 +69,7 @@ def test_redact_and_find_secret_patterns(sample: str) -> None:
     assert "[REDACTED]" in cleaned
     for token in (FAKE_ANTHROPIC, FAKE_OPENAI, FAKE_GEMINI, FAKE_GH, FAKE_JWT, "MIIEvQIBADAN"):
         assert token not in cleaned
-    assert find_secret_patterns(sample)
+    assert find_leak_patterns(sample)
 
 
 def test_sensitive_session_and_auth_headers_are_redacted() -> None:
@@ -106,7 +106,7 @@ def test_settings_rejects_credentials_in_non_secret_urls_and_collects_env_secret
     secrets = store.secret_values()
     assert FAKE_GEMINI in secrets
     assert "segredo-sentry-webhook-123" in secrets
-    assert FAKE_GEMINI not in scrub_secrets(f"falha com {FAKE_GEMINI}", secrets)
+    assert FAKE_GEMINI not in redact_message(f"falha com {FAKE_GEMINI}", secrets)
 
 
 def test_healing_job_failure_scrubs_api_keys_from_progress_and_alerts(

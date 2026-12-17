@@ -31,7 +31,7 @@ from repromend.daemon.scope.ast_mapper import (
 )
 from repromend.schemas.config import MAX_GUIDANCE_CHARS, AgentScopeConfig, SandboxConfig
 from repromend.schemas.events import ErrorEvent, ExternalDiagnosis, SandboxResult
-from repromend.sdk.sanitizer import find_secret_patterns
+from repromend.sdk.sanitizer import find_leak_patterns
 
 SchemaT = TypeVar("SchemaT", bound=BaseModel)
 
@@ -511,7 +511,7 @@ class HealingOrchestrator:
                     ast.parse(proposed_files[rel_path], filename=clean)
                 except SyntaxError as exc:
                     return f"Python inválido em {rel_path}: {exc.msg} (linha {exc.lineno})"
-            leaked = find_secret_patterns(proposed_files[rel_path], self._known_secrets)
+            leaked = find_leak_patterns(proposed_files[rel_path], self._known_secrets)
             if leaked:
                 return (
                     f"Possível segredo/chave de API detectado em {rel_path} "

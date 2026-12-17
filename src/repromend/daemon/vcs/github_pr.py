@@ -16,7 +16,7 @@ from repromend.daemon.orchestrator.untrusted import md_code, md_text
 from repromend.daemon.scope.ast_mapper import normalize_repo_path
 from repromend.schemas.config import AgentScopeConfig, SandboxConfig
 from repromend.schemas.events import ErrorEvent
-from repromend.sdk.sanitizer import find_secret_patterns
+from repromend.sdk.sanitizer import find_leak_patterns
 
 
 class PRResult(BaseModel):
@@ -203,7 +203,7 @@ class GitHubPRCreator:
 
         extra_secrets = [self.token] if self.token else []
         for patch_path, patch_body in outcome.patches.items():
-            leaked = find_secret_patterns(patch_body, extra_secrets)
+            leaked = find_leak_patterns(patch_body, extra_secrets)
             if leaked:
                 return PRResult(
                     created=False,
