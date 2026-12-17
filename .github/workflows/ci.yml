@@ -150,10 +150,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ruins=$(gh api --paginate \
-            "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest&per_page=100" \
-            --jq '.jobs[] | select(.name != "CI ok" and .conclusion != "success")
-                  | "\(.name): \(.conclusion // .status)"')
+          consulta() {
+            gh api --paginate \
+              "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest&per_page=100" \
+              --jq '.jobs[] | select(.name != "CI ok" and .conclusion != "success")
+                    | "\(.name): \(.conclusion // .status)"'
+          }
+          # A API leva alguns segundos para registrar o fim de um job que o `needs` já
+          # esperou: enquanto algum aparecer sem conclusão, consulta de novo.
+          for tentativa in $(seq 12); do
+            ruins=$(consulta)
+            grep -qE ': (queued|in_progress|waiting|pending)$' <<<"$ruins" || break
+            echo "Consulta $tentativa: a API ainda mostra job sem conclusão."
+            sleep 10
+          done
           if [ -n "$ruins" ]; then
             echo "Jobs que não passaram:"
             echo "$ruins"
