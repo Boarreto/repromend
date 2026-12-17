@@ -10,10 +10,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ReproMend · painel</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
   <style>
     /* Design system "Kintsugi Lab": vermelho = quebrou (fracture), verde = consertado
        (mend), dourado = atenção, ciano = em andamento. Sem bordas coloridas de destaque:
@@ -33,9 +29,14 @@
       --rm-mend: #16E0A0;
       --rm-gold: #F5B841;
       --rm-cyan: #38BDF8;
-      --rm-font-display: 'Space Grotesk', system-ui, sans-serif;
-      --rm-font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
-      --rm-font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      /* Fontes do sistema: o painel roda em 127.0.0.1, muitas vezes sem
+         internet, então abrir a página não pode buscar fonte nenhuma fora. */
+      --rm-font-display: system-ui, -apple-system, "Segoe UI", Roboto,
+        "Helvetica Neue", Arial, sans-serif;
+      --rm-font-sans: system-ui, -apple-system, "Segoe UI", Roboto,
+        "Helvetica Neue", Arial, sans-serif;
+      --rm-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas,
+        "Liberation Mono", monospace;
       --rm-radius-sm: 6px;
       --rm-radius-md: 10px;
       --rm-radius-lg: 14px;
