@@ -85,7 +85,6 @@ class AgentScopeConfig(BaseModel):
 
 
 class ExternalServiceConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid")
     """Serviço de terceiros (API, banco gerenciado...) e o que fazer quando ele falha.
 
     Com só `hosts`, o serviço é reconhecido quando uma falha de rede ou de disponibilidade
@@ -95,6 +94,8 @@ class ExternalServiceConfig(BaseModel):
     """
 
     name: str
+    model_config = ConfigDict(extra="forbid")
+
     hosts: list[str] = Field(
         default_factory=list,
         description='Hosts, aceitando curinga: "api.recebedor.com.br", "*.supabase.co".',
