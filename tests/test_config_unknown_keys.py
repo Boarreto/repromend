@@ -61,8 +61,7 @@ def test_valid_config_still_loads():
                 external_services=[
                     {
                         "name": "stripe",
-                        "hosts": ["api.stripe.com"],
-                        "action": "alert", "hots": ["api.stripe.com"],
+                        "hots": ["api.stripe.com"],
                     }
                 ]
             ),
