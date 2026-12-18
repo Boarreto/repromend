@@ -84,9 +84,7 @@ def test_sensitive_session_and_auth_headers_are_redacted() -> None:
             "X-Normal": f"Bearer {FAKE_JWT}",
         }
     )
-    for header in (
-        "Cookie", "Set-Cookie", "X-Supabase-Key", "X-Custom-JWT", "X-Refresh", "X-CSRF"
-    ):
+    for header in ("Cookie", "Set-Cookie", "X-Supabase-Key", "X-Custom-JWT", "X-Refresh", "X-CSRF"):
         assert cleaned[header] == "[REDACTED]"
     assert FAKE_JWT not in cleaned["X-Normal"]
     assert FAKE_ANTHROPIC not in str(redact_body({"msg": f"erro {FAKE_ANTHROPIC}"}))

@@ -52,7 +52,9 @@ def test_scope_routing_and_guardrail_blocks_out_of_scope_edits() -> None:
     assert match_agent_for_file("app/modules/financeiro/fatura.py", cfg) is None
 
     orchestrator = HealingOrchestrator(
-        model="mock", runner=None, state_dir=Path(".repromend")  # type: ignore[arg-type]
+        model="mock",
+        runner=None,
+        state_dir=Path(".repromend"),  # type: ignore[arg-type]
     )
 
     assert (

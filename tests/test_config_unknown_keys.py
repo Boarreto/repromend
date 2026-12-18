@@ -32,32 +32,25 @@ def test_valid_config_still_loads():
         (lambda data: data.update(agentz=[]), "agentz"),
         (lambda data: data.update(sandbox={"imag": "python"}), "imag"),
         (
-            lambda data: data.update(
-                sandbox={"postgres": {"imag": "postgres"}}
-            ),
+            lambda data: data.update(sandbox={"postgres": {"imag": "postgres"}}),
             "imag",
         ),
         (lambda data: data["agents"][0].update(pathz=[]), "pathz"),
         (
-            lambda data: data["agents"][0].update(
-                guardrails={"max_filez": 3}
-            ),
+            lambda data: data["agents"][0].update(guardrails={"max_filez": 3}),
             "max_filez",
         ),
         (
-            lambda data: data["agents"][0]["test_commands"].update(
-                unt="pytest"
-            ),
+            lambda data: data["agents"][0]["test_commands"].update(unt="pytest"),
             "unt",
         ),
         (
-            lambda data: data["agents"][0].update(
-                proactive={"enabeld": True}
-            ),
+            lambda data: data["agents"][0].update(proactive={"enabeld": True}),
             "enabeld",
         ),
         (
-            lambda data: data.update(external_services=[
+            lambda data: data.update(
+                external_services=[
                     {
                         "name": "stripe",
                         "hots": ["api.stripe.com"],

@@ -28,8 +28,7 @@ AFTER = (
     "    return total / dias\n"
 )
 TEST_CODE = (
-    "from app.estoque.service import media\n\n"
-    "def test_zero():\n    assert media(10, 0) == 0.0\n"
+    "from app.estoque.service import media\n\ndef test_zero():\n    assert media(10, 0) == 0.0\n"
 )
 
 
@@ -132,9 +131,7 @@ def test_agent_memory_crud_and_security(client: TestClient) -> None:
     # Sem cabeçalho anti-CSRF do painel: 403.
     assert client.post("/api/agents/estoque/memory", json={"note": "x"}).status_code == 403
     # Agente inexistente (ou tentativa de traversal): 404.
-    missing = client.post(
-        "/api/agents/desconhecido/memory", json={"note": "x"}, headers=PANEL
-    )
+    missing = client.post("/api/agents/desconhecido/memory", json={"note": "x"}, headers=PANEL)
     assert missing.status_code == 404
 
     add1 = client.post(

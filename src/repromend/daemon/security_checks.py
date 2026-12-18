@@ -54,9 +54,7 @@ def _check_auth(settings: SettingsStore) -> dict[str, Any]:
             "ok",
             "REPROMEND_TOKEN ativo (Bearer em tempo constante) + anti-CSRF nas ações do painel.",
         )
-    if public_url and not any(
-        host in public_url for host in ("127.0.0.1", "localhost", "[::1]")
-    ):
+    if public_url and not any(host in public_url for host in ("127.0.0.1", "localhost", "[::1]")):
         return _check(
             "daemon_auth",
             "Autenticação da API",

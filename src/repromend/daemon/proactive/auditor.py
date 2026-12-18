@@ -95,9 +95,7 @@ def audit_changeset(
     if not agent.proactive.enabled:
         return report("skipped", "Modo proativo desligado para este agente")
 
-    files = [
-        f for f in changeset.files if f.status != "removed" and is_safe_repo_path(f.path)
-    ]
+    files = [f for f in changeset.files if f.status != "removed" and is_safe_repo_path(f.path)]
     python_files = [f for f in files if f.path.endswith(".py")]
     if not python_files:
         return report("skipped", "O PR não muda código Python deste agente")

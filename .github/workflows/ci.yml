@@ -29,6 +29,8 @@ jobs:
       - run: pip install -e ".[sdk,daemon,dev]"
       - name: Ruff
         run: ruff check --output-format=github .
+      - name: Ruff format
+        run: ruff format --check .
       - name: Mypy
         run: mypy src
       - uses: actions/setup-node@v7

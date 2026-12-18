@@ -281,7 +281,7 @@ def _parse_request(raw_event: dict[str, Any]) -> RequestContext | None:
         parts = urlsplit(url) if url else None
     except ValueError:  # "http://[...": a URL está ruim, mas o erro ainda serve
         parts = None
-    path = (parts.path if parts and parts.path else "/")
+    path = parts.path if parts and parts.path else "/"
     url_query = parts.query if parts else ""
 
     headers = _parse_kv_map(raw_req.get("headers"), "request.headers")

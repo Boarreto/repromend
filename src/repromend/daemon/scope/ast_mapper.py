@@ -130,9 +130,7 @@ def _worktree_reader(repo_root: Path) -> Callable[[str], str | None]:
     return read
 
 
-def _commit_reader(
-    repo_root: Path, commit: str, files: list[str]
-) -> Callable[[str], str | None]:
+def _commit_reader(repo_root: Path, commit: str, files: list[str]) -> Callable[[str], str | None]:
     known = set(files)
 
     def read(path: str) -> str | None:
@@ -198,9 +196,7 @@ def build_scope_context(
 
     memory_file = memory_file_for(state_dir, agent.name)
     module_memory = (
-        memory_file.read_text(encoding="utf-8", errors="replace")
-        if memory_file.is_file()
-        else ""
+        memory_file.read_text(encoding="utf-8", errors="replace") if memory_file.is_file() else ""
     )
 
     return ScopeContextBundle(
