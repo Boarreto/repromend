@@ -91,6 +91,7 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -e ".[sdk,daemon,dev]"
 repromend --help     # init, validate-config, serve, smoke, replay, audit-pr e alert-test
+repromend --version  # versão instalada, a mesma que o GET /health informa
 pytest -q            # opcional: a suíte não precisa de Docker nem de modelo
 ```
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Vitor Alberto Boarreto
 # Provided "AS IS", without warranty of any kind. See LICENSE.
-"""Testes dos comandos `init`, `smoke`, `replay` e `alert-test` da CLI.
+"""Testes da opção `--version` e dos comandos `init`, `smoke`, `replay` e `alert-test` da CLI.
 
 Nenhum teste usa Docker, rede ou modelo: a sandbox, o orquestrador e o envio
 de alerta são trocados por dublês com `monkeypatch`.
@@ -14,7 +14,8 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
-from repromend.daemon import cli
+from repromend import __version__
+from repromend.daemon import api, cli
 
 VALID_CONFIG = (
     "version: 1\n"
@@ -29,6 +30,17 @@ def _write_config(tmp_path: Path) -> Path:
     path = tmp_path / "agent-scope.yaml"
     path.write_text(VALID_CONFIG, encoding="utf-8")
     return path
+
+
+# ---------- --version ----------
+
+
+def test_version_prints_the_same_version_as_health() -> None:
+    result = CliRunner().invoke(cli.app, ["--version"])
+
+    assert result.exit_code == 0
+    assert result.output.strip() == __version__
+    assert result.output.strip() == api.health()["version"]
 
 
 # ---------- init ----------

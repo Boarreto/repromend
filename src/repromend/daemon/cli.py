@@ -13,6 +13,7 @@ import uvicorn
 import yaml
 from pydantic import ValidationError
 
+from repromend import __version__
 from repromend.daemon import alerts
 from repromend.daemon.auth import TOKEN_ENV, configured_token, is_loopback_host, token_problem
 from repromend.daemon.orchestrator.loop import HealingOrchestrator
@@ -32,6 +33,28 @@ from repromend.schemas.proactive import ProactiveReport
 from repromend.sdk.sanitizer import redact_message
 
 app = typer.Typer(help="ReproMend CLI — guardião autônomo de debug por módulo.")
+
+
+def _print_version(value: bool) -> None:
+    if value:
+        typer.echo(__version__)
+        raise typer.Exit()
+
+
+@app.callback()
+def main(
+    version: Annotated[
+        bool,
+        typer.Option(
+            "--version",
+            callback=_print_version,
+            is_eager=True,
+            help="Mostra a versão do ReproMend (a mesma do /health) e sai.",
+        ),
+    ] = False,
+) -> None:
+    """Opções gerais da CLI."""
+
 
 DEFAULT_SCOPE_TEMPLATE = """\
 version: 1
