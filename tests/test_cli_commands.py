@@ -103,18 +103,14 @@ def _smoke_result(*, success: bool) -> SimpleNamespace:
     )
 
 
-def test_smoke_success_exits_0(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_smoke_success_exits_0(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _write_config(tmp_path)
     seen: dict[str, Any] = {}
     monkeypatch.setattr(
         cli, "SandboxRunner", _fake_sandbox_runner(_smoke_result(success=True), seen)
     )
 
-    result = CliRunner().invoke(
-        cli.app, ["smoke", str(tmp_path), "--agent-name", "estoque"]
-    )
+    result = CliRunner().invoke(cli.app, ["smoke", str(tmp_path), "--agent-name", "estoque"])
 
     assert result.exit_code == 0
     assert "Sucesso: True" in result.output
@@ -124,9 +120,7 @@ def test_smoke_success_exits_0(
     assert seen["commit_sha"] == "HEAD"
 
 
-def test_smoke_failure_exits_1(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_smoke_failure_exits_1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _write_config(tmp_path)
     seen: dict[str, Any] = {}
     monkeypatch.setattr(
@@ -149,9 +143,7 @@ def test_smoke_unknown_agent_exits_1_without_running_sandbox(
         cli, "SandboxRunner", _fake_sandbox_runner(_smoke_result(success=True), seen)
     )
 
-    result = CliRunner().invoke(
-        cli.app, ["smoke", str(tmp_path), "--agent-name", "nao-existe"]
-    )
+    result = CliRunner().invoke(cli.app, ["smoke", str(tmp_path), "--agent-name", "nao-existe"])
 
     assert result.exit_code == 1
     assert "Agente não encontrado: nao-existe" in result.output
@@ -185,9 +177,7 @@ def _replay_setup(
     monkeypatch.setattr(
         cli,
         "resolve_workspace",
-        lambda repo_path, state_dir: SimpleNamespace(
-            repo=tmp_path, state_dir=tmp_path / "state"
-        ),
+        lambda repo_path, state_dir: SimpleNamespace(repo=tmp_path, state_dir=tmp_path / "state"),
     )
     monkeypatch.setattr(cli, "protect_state_dir", lambda path: None)
 
@@ -274,9 +264,7 @@ def test_replay_missing_event_exits_1_without_traceback(
     monkeypatch.setattr(
         cli,
         "resolve_workspace",
-        lambda repo_path, state_dir: SimpleNamespace(
-            repo=tmp_path, state_dir=tmp_path / "state"
-        ),
+        lambda repo_path, state_dir: SimpleNamespace(repo=tmp_path, state_dir=tmp_path / "state"),
     )
     monkeypatch.setattr(cli, "protect_state_dir", lambda path: None)
 
@@ -320,9 +308,7 @@ def test_replay_file_outside_owner_paths_exits_1(
     assert "orchestrator_kwargs" not in seen
 
 
-def test_replay_context_error_exits_1(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_replay_context_error_exits_1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _replay_setup(tmp_path, monkeypatch, context_error=True)
 
     result = _invoke_replay(tmp_path)
@@ -353,9 +339,7 @@ def test_replay_fixed_outcome_saves_draft_pr_and_outcome(
 def test_replay_unfixed_outcome_shows_stderr_and_saves_outcome(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    outcome = SimpleNamespace(
-        status="repro_failed", iterations_used=1, last_stderr="assert falhou"
-    )
+    outcome = SimpleNamespace(status="repro_failed", iterations_used=1, last_stderr="assert falhou")
     seen = _replay_setup(tmp_path, monkeypatch, outcome=outcome)
 
     result = _invoke_replay(tmp_path)
@@ -375,9 +359,7 @@ def test_alert_test_without_webhook_url_exits_1(
 ) -> None:
     sent: list[Any] = []
     monkeypatch.setattr(cli.alerts, "webhook_url", lambda: None)
-    monkeypatch.setattr(
-        cli.alerts, "send_alert", lambda *args: sent.append(args) or (True, "ok")
-    )
+    monkeypatch.setattr(cli.alerts, "send_alert", lambda *args: sent.append(args) or (True, "ok"))
 
     result = CliRunner().invoke(cli.app, ["alert-test"])
 
@@ -397,9 +379,7 @@ def test_alert_test_success_sends_sample_alert(
         seen["token"] = token
         return True, "enviado (HTTP 200)"
 
-    monkeypatch.setattr(
-        cli.alerts, "webhook_url", lambda: "https://example.invalid/hook"
-    )
+    monkeypatch.setattr(cli.alerts, "webhook_url", lambda: "https://example.invalid/hook")
     monkeypatch.setattr(cli.alerts, "sample_alert", lambda: {"text": "alerta de teste"})
     monkeypatch.setattr(cli.alerts, "send_alert", fake_send)
     monkeypatch.setenv(cli.alerts.ALERT_TOKEN_ENV, "token-de-teste")
@@ -418,9 +398,7 @@ def test_alert_test_success_sends_sample_alert(
 def test_alert_test_failed_send_exits_1(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(
-        cli.alerts, "webhook_url", lambda: "https://example.invalid/hook"
-    )
+    monkeypatch.setattr(cli.alerts, "webhook_url", lambda: "https://example.invalid/hook")
     monkeypatch.setattr(cli.alerts, "sample_alert", lambda: {"text": "alerta de teste"})
     monkeypatch.setattr(
         cli.alerts,

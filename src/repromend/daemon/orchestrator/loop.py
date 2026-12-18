@@ -112,8 +112,10 @@ def has_assertion(test_code: str) -> bool:
                 for item in node.items:
                     call = item.context_expr
                     if isinstance(call, ast.Call):
-                        name = call.func.attr if isinstance(call.func, ast.Attribute) else (
-                            call.func.id if isinstance(call.func, ast.Name) else ""
+                        name = (
+                            call.func.attr
+                            if isinstance(call.func, ast.Attribute)
+                            else (call.func.id if isinstance(call.func, ast.Name) else "")
                         )
                         if name == "raises":
                             return True
@@ -296,8 +298,7 @@ class HealingOrchestrator:
             if guardrail_err:
                 self._report("guardrail_blocked", attempt=attempt, reason=guardrail_err)
                 feedback = (
-                    f"GUARDRAIL BLOQUEOU O PATCH: {guardrail_err}. "
-                    "Corrija sem violar o escopo."
+                    f"GUARDRAIL BLOQUEOU O PATCH: {guardrail_err}. Corrija sem violar o escopo."
                 )
                 if attempt == agent.guardrails.max_iterations:
                     return HealingOutcome(

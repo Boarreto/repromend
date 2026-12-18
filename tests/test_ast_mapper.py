@@ -41,9 +41,7 @@ def test_build_scope_context_reads_memory_and_scope(tmp_path: Path) -> None:
         test_commands=TestCommandsConfig(unit="pytest tests/estoque"),
     )
 
-    bundle = build_scope_context(
-        tmp_path, agent, "app/modules/estoque/service.py", state_dir
-    )
+    bundle = build_scope_context(tmp_path, agent, "app/modules/estoque/service.py", state_dir)
     assert "app/modules/estoque/service.py" in bundle.scope_files
     assert "Nunca permitir saldo < 0" in bundle.module_memory
     assert not (tmp_path / ".repromend").exists()
@@ -125,9 +123,7 @@ def test_context_comes_from_the_incident_commit_not_the_working_copy(tmp_path: P
         test_commands=TestCommandsConfig(unit="pytest"),
     )
 
-    bundle = build_scope_context(
-        repo, agent, "app/estoque/service.py", tmp_path, commit_sha=commit
-    )
+    bundle = build_scope_context(repo, agent, "app/estoque/service.py", tmp_path, commit_sha=commit)
 
     assert bundle.culprit_code == "VERSAO = 'com o bug'\n"
     assert list(bundle.scope_files) == ["app/estoque/service.py", "app/estoque/antigo.py"]

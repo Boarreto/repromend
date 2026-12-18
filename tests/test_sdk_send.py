@@ -38,7 +38,10 @@ def _use_transport(monkeypatch: pytest.MonkeyPatch, handler: Any) -> None:
         ("http://127.0.0.1:8787", "http://127.0.0.1:8787/events"),
         ("http://127.0.0.1:8787/", "http://127.0.0.1:8787/events"),
         ("http://127.0.0.1:8787/events", "http://127.0.0.1:8787/events"),
-        ("https://proxy.exemplo.test/repromend/events", "https://proxy.exemplo.test/repromend/events"),
+        (
+            "https://proxy.exemplo.test/repromend/events",
+            "https://proxy.exemplo.test/repromend/events",
+        ),
     ],
 )
 def test_daemon_url_without_the_path_is_completed(given: str, used: str) -> None:

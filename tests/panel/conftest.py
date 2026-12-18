@@ -154,9 +154,7 @@ def _seed_incidents(store: EventStore) -> None:
         recurring = i <= 2
         func = "calcular_cobertura" if recurring else f"ajustar_saldo_{i}"
         file_path = (
-            "app/modules/estoque/service.py"
-            if i % 2 == 1
-            else "app/modules/pedidos/pricing.py"
+            "app/modules/estoque/service.py" if i % 2 == 1 else "app/modules/pedidos/pricing.py"
         )
         agent = "estoque-guardian" if i % 2 == 1 else "pedidos-guardian"
         exc_type = "ZeroDivisionError" if recurring else "ArithmeticError"
