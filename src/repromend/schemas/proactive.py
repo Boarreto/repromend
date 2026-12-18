@@ -11,11 +11,13 @@ saída da CLI) só lê o `ProactiveReport`.
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ProactiveConfig(BaseModel):
     """Bloco `proactive:` de cada agente no agent-scope.yaml. Desligado por padrão."""
+
+    model_config = ConfigDict(extra="forbid")
 
     enabled: bool = False
     trigger_on_pr: bool = True

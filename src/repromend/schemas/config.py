@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import yaml
-from pydantic import BaseModel, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from repromend.schemas.proactive import ProactiveConfig
 
@@ -17,6 +17,7 @@ MAX_GUIDANCE_CHARS = 400
 
 
 class PostgresServiceConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     image: str = "postgres:16-alpine"
     tmpfs: bool = True
     tmpfs_size: str = "256m"
@@ -26,6 +27,7 @@ class PostgresServiceConfig(BaseModel):
 
 
 class SandboxConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     base_image: str = "python:3.12-slim"
     network_access: bool = False
     mem_limit: str = "1g"
@@ -47,12 +49,14 @@ class SandboxConfig(BaseModel):
 
 
 class TestCommandsConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     repro_dir: str = "tests/regressions"
     unit: str
     contract: str | None = None
 
 
 class GuardrailsConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     max_iterations: int = Field(default=4, ge=1, le=10)
     max_files_modified: int = Field(default=3, ge=1, le=10)
     cooldown_minutes: int = Field(default=20, ge=1)
@@ -61,6 +65,7 @@ class GuardrailsConfig(BaseModel):
 
 
 class AgentScopeConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     name: str
     owner_paths: list[str] = Field(min_length=1)
     read_only_context: list[str] = Field(default_factory=list)
@@ -89,6 +94,8 @@ class ExternalServiceConfig(BaseModel):
     """
 
     name: str
+    model_config = ConfigDict(extra="forbid")
+
     hosts: list[str] = Field(
         default_factory=list,
         description='Hosts, aceitando curinga: "api.recebedor.com.br", "*.supabase.co".',
@@ -115,6 +122,7 @@ class ExternalServiceConfig(BaseModel):
 
 
 class ScopeFileConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     version: Literal[1] = 1
     sandbox: SandboxConfig = Field(default_factory=SandboxConfig)
     agents: list[AgentScopeConfig] = Field(min_length=1)
