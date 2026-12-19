@@ -7960,7 +7960,7 @@
                 calMonth -= 1;
                 if (calMonth < 0) { calMonth = 11; calYear -= 1; }
                 renderCalendar();
-                focusCalendarDay();
+                calPop.querySelector(".cal-nav button:first-child").focus();
               },
             }, "‹"),
             el("button", {
@@ -7969,7 +7969,7 @@
                 calMonth += 1;
                 if (calMonth > 11) { calMonth = 0; calYear += 1; }
                 renderCalendar();
-                focusCalendarDay();
+                calPop.querySelector(".cal-nav button:last-child").focus();
               },
             }, "›"),
           )),

@@ -599,3 +599,19 @@ def test_calendar_keyboard(panel_page: Page, panel_url: str) -> None:
     expect(panel_page.locator(".cal-day:focus")).to_have_attribute("data-ymd", "2024-01-29")
     panel_page.keyboard.press("Escape")
     expect(field).to_be_focused()
+
+
+def test_calendar_repeat_month_navigation(panel_page: Page, panel_url: str) -> None:
+    panel_page.goto(f"{panel_url}/ui#incidents")
+    field = panel_page.locator("#filter-from")
+    field.fill("15/03/2024")
+    field.press("ArrowDown")
+    previous = panel_page.locator(".cal-nav button").first
+    previous.focus()
+    panel_page.keyboard.press("Enter")
+    panel_page.keyboard.press("Enter")
+    expect(previous).to_be_focused()
+    expect(panel_page.locator('.cal-day:not(.out)').first).to_have_attribute(
+        "data-ymd", "2024-01-01"
+    )
+    expect(field).to_have_value("15/03/2024")
