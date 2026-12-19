@@ -37,3 +37,14 @@ body:
       placeholder: "ReproMend 0.3.1, Python 3.12, Windows 11, Docker 27, model gemini/gemini-3.5-flash"
     validations:
       required: true
+  - type: dropdown
+    id: sistema
+    attributes:
+      label: Operating system
+      options:
+        - Windows (PowerShell)
+        - Linux
+        - macOS
+        - Docker container
+    validations:
+      required: true
