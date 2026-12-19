@@ -5,6 +5,7 @@
 import json
 import os
 import subprocess
+from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
 
@@ -56,47 +57,63 @@ def main(
     """Opções gerais da CLI."""
 
 
-DEFAULT_SCOPE_TEMPLATE = """\
-version: 1
+class InitTemplate(StrEnum):
+    postgres = "postgres"
+    minimal = "minimal"
 
-sandbox:
-  base_image: "erp-sandbox:test"
-  network_access: false
-  postgres:
-    image: "postgres:16-alpine"
-    tmpfs: true
-    db: "erp_test"
-    user: "test"
-    password: "test"
-  setup_commands:
+
+_POSTGRES_SETUP = """\
+  postgres:  # Banco temporário para os testes.
+    image: "postgres:16-alpine"  # Imagem do servidor.
+    tmpfs: true  # Guarda os dados em memória.
+    db: "erp_test"  # Nome do banco de teste.
+    user: "test"  # Usuário local da sandbox.
+    password: "test"  # Senha de teste, sem credenciais reais.
+  setup_commands:  # Comandos que preparam o banco antes dos testes.
     - "alembic upgrade head"
+"""
 
-agents:
-  - name: "module-guardian"
-    owner_paths:
+_SCOPE_TEMPLATE = """\
+version: 1  # Versão do formato deste arquivo.
+
+sandbox:  # Ambiente isolado em que os testes rodam.
+  base_image: "erp-sandbox:test"  # Imagem com as dependências do projeto.
+  network_access: false  # Bloqueia o acesso à rede externa.
+{postgres}
+agents:  # Um agente por módulo.
+  - name: "module-guardian"  # Identificador do agente.
+    owner_paths:  # Caminhos que ele pode alterar, relativos à raiz do repositório.
       - "app/modules/example/**"
-    read_only_context: []
-    test_commands:
-      repro_dir: "tests/regressions"
-      unit: "pytest tests/example -x -q"
-    lint_command: "ruff check app/modules/example"
-    guardrails:
-      max_iterations: 4
-      max_files_modified: 3
-      cooldown_minutes: 20
-      require_repro_test: true
-      auto_merge: false
+    read_only_context: []  # Arquivos dos quais ele só vê as assinaturas públicas.
+    test_commands:  # Como reproduzir o erro e testar o módulo.
+      repro_dir: "tests/regressions"  # Pasta para o teste de regressão.
+      unit: "pytest tests/example -x -q"  # Comando dos testes unitários.
+    lint_command: "ruff check app/modules/example"  # Verificação de estilo.
+    guardrails:  # Limites para cada correção.
+      max_iterations: 4  # Número máximo de tentativas.
+      max_files_modified: 3  # Quantos arquivos podem mudar.
+      cooldown_minutes: 20  # Espera antes de reprocessar o mesmo erro.
+      require_repro_test: true  # Exige um teste que reproduza o erro.
+      auto_merge: false  # Deixa o merge para revisão humana.
 """
 
 
 @app.command()
-def init(output: Path | None = None) -> None:
+def init(
+    output: Path | None = None,
+    template: Annotated[
+        InitTemplate, typer.Option(help="Use minimal para projetos sem banco de dados.")
+    ] = InitTemplate.postgres,
+) -> None:
     """Gera um arquivo agent-scope.yaml inicial."""
     target = output or Path("agent-scope.yaml")
-    if target.exists():
+    postgres = _POSTGRES_SETUP if template == InitTemplate.postgres else ""
+    try:
+        with target.open("x", encoding="utf-8") as scope:
+            scope.write(_SCOPE_TEMPLATE.format(postgres=postgres))
+    except FileExistsError:
         typer.echo(f"Arquivo já existe: {target}", err=True)
-        raise typer.Exit(code=1)
-    target.write_text(DEFAULT_SCOPE_TEMPLATE, encoding="utf-8")
+        raise typer.Exit(code=1) from None
     typer.echo(f"Criado {target} com sucesso.")
 
 
