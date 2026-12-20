@@ -449,6 +449,12 @@ def sanitize_incoming_event(event: ErrorEvent, *, external_adapter: bool = False
     )
 
 
+def _scope_label(value: str) -> str:
+    """O nome do arquivo e o tipo da exceção também vêm da requisição."""
+    cleaned = mask_personal_data(_scrub(value, max_chars=0))
+    return "".join(c if c.isprintable() else " " for c in cleaned[:200]).strip() or "?"
+
+
 def enqueue_error_event(
     event: ErrorEvent,
     background_tasks: BackgroundTasks,
@@ -492,6 +498,13 @@ def enqueue_error_event(
         return {"status": "external", "service": diagnosis.service, "event_id": event.event_id}
 
     if agent is None:
+        filename = _scope_label(event.culprit_file)
+        event_store.record_ignored_scope(filename)
+        logger.warning(
+            "Evento ignorado: %s em %s, fora dos owner_paths de todos os agentes",
+            _scope_label(event.exception_type),
+            filename,
+        )
         return {"status": "ignored", "reason": "file_outside_any_agent_scope"}
 
     allowed = cooldown_store.should_process(
@@ -1007,6 +1020,7 @@ def api_status() -> dict[str, Any]:
         "state_problem": _state_problem(),
         "incidents": {"total": len(incidents), "by_status": by_status},
         "active_incidents": _active_incidents(incidents),
+        "ignored_scope": event_store.ignored_scope(),
         "last_event_at": last_event,
         "events_24h": events_24h,
         "connections": _connections_summary(),
