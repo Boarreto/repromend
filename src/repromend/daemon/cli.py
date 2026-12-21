@@ -114,6 +114,9 @@ def init(
     except FileExistsError:
         typer.echo(f"Arquivo já existe: {target}", err=True)
         raise typer.Exit(code=1) from None
+    except OSError as exc:
+        typer.echo(f"Não foi possível gravar o arquivo {target}: {exc.strerror or exc}", err=True)
+        raise typer.Exit(code=1) from None
     typer.echo(f"Criado {target} com sucesso.")
 
 
