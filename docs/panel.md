@@ -17,6 +17,56 @@ Da próxima vez, `repromend serve` sozinho abre a mesma aplicação. O terminal 
 
 A tela atual fica no endereço (`#incidents/<id>`, `#connections/github`): recarregar a página ou usar o botão voltar mantém você onde estava.
 
+## Simulador de escopo e triagem
+
+No **Início**, dentro de **Guardiões & Memória de Módulo**, o botão **Abrir simulador** abre o **Simulador de escopo & triagem (0 tokens)**. Você informa o arquivo culpado, a exceção, a mensagem e, se quiser, uma URL externa, e ele responde o que aconteceria com um incidente assim: assumido por um agente (com os arquivos do escopo, os de só leitura e os limites do agente), ignorado por estar fora de todos os `owner_paths`, bloqueado por caminho inseguro (absoluto ou com `..`) ou classificado pela triagem como falha de serviço externo.
+
+É só uma simulação: não cria incidente, não grava nada em disco e não chama modelo nem Docker. Também não testa correção nenhuma; para isso, o erro precisa acontecer de verdade ou ser reexecutado num incidente salvo.
+
+## Verificações de segurança
+
+Ainda no **Início**, o card **Verificações de segurança** mostra o estado atual do daemon: autenticação da API, proteção da pasta de estado, isolamento de rede da sandbox, revisão humana e prova RED, fronteiras de escopo (`owner_paths`), HMAC dos webhooks externos e mascaramento de dados pessoais nos alertas. Cada item vem com um estado (ok, alerta ou crítico) e, quando algo pede ajuste, a ação sugerida.
+
+O card só relata: ele não muda configuração nenhuma. Corrigir continua sendo editar o `agent-scope.yaml`, as variáveis de ambiente ou a tela de Conexões, conforme a ação indicada.
+
+## Deduplicação (cooldown)
+
+Quando há erros repetidos em espera, o **Início** mostra **Deduplicação (Cooldown · N)** em Guardiões & Memória de Módulo: cada fingerprint em cooldown com o agente, o número de ocorrências e o último disparo. **Liberar** tira um fingerprint da lista e **Limpar todos** esvazia a lista inteira; nos dois casos, o próximo erro igual pode ser processado na hora, sem esperar o `cooldown_minutes` do agente.
+
+Liberar não apaga incidente nenhum e não muda o `cooldown_minutes` configurado: só encerra a espera dos fingerprints listados.
+
+## Resposta manual do LLM
+
+Com um modelo manual em uso, o detalhe do incidente mostra **Aguardando resposta manual do LLM** enquanto o ciclo espera. Ali você pode copiar o prompt completo, ver onde ficam os arquivos de pedido e de resposta, ou colar o objeto JSON da resposta e clicar em **Enviar resposta JSON**, sem precisar gravar o arquivo na mão.
+
+A resposta precisa seguir o schema do pedido: JSON fora do schema é rejeitado, o erro aparece no próprio card e o ciclo continua esperando uma resposta válida. Nada é chamado em API de modelo nesse modo; quem responde é você ou outro agente.
+
+## Baixar o .patch
+
+Num incidente com correção, ao lado de **Ver diff** fica **Baixar .patch**: ele baixa `repromend-<id>.patch`, com a correção validada e o teste de regressão, pronto para aplicar com `git apply` onde você quiser.
+
+Baixar não aplica nada: não muda o seu repositório, não faz commit e não abre Pull Request.
+
+## Busca e filtro de datas
+
+Acima da lista de incidentes há uma busca (erro, arquivo ou agente) e os campos **De** e **Até**, no formato `dd/mm/aaaa` ou pelo calendário ao lado de cada campo. Os dois dias entram inteiros, no horário do seu navegador, e o filtro combina com a busca e com os chips de situação; **Limpar** desfaz busca e datas de uma vez.
+
+O filtro roda no navegador, sobre os incidentes já carregados na lista: ele só esconde linhas, não apaga nem altera incidente nenhum no daemon.
+
+## Rotas que essas telas usam
+
+| Recurso | Rota |
+| :--- | :--- |
+| Simulador de escopo e triagem | `POST /api/simulate` |
+| Verificações de segurança | `GET /api/security` |
+| Cooldown: listar | `GET /api/cooldowns?limit=50` |
+| Cooldown: liberar um ou todos | `DELETE /api/cooldowns` (com `?fingerprint=...` para um só) |
+| Resposta manual do LLM | `POST /api/incidents/<id>/manual-response` |
+| Baixar o .patch | `GET /api/incidents/<id>/patch` |
+| Lista de incidentes (busca e datas filtram no navegador) | `GET /api/incidents?limit=200` |
+
+Para uso direto da API, `GET /api/incidents` também aceita `since` e `until` (data `YYYY-MM-DD` ou ISO-8601), além de `q`, `agent` e `status`.
+
 ## O que se configura nele
 
 O que você salva em Conexões vale mais que as variáveis de ambiente e fica em `settings.json`, na pasta de estado. As chaves não voltam ao navegador: o painel mostra só os 4 últimos caracteres. A pasta de estado nasce com um `.gitignore` que a deixa fora do Git, e o painel avisa se o arquivo já estiver sendo rastreado.
