@@ -14,6 +14,17 @@ body:
     attributes:
       label: What you propose
   - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - SDK / Ingestion
+        - Orchestrator / Guardrails
+        - Docker Sandbox
+        - Proactive PR Mode
+        - Web Panel (/ui)
+        - CLI / Docs
+  - type: dropdown
     id: ajuda
     attributes:
       label: Do you want to implement it?
