@@ -5,6 +5,7 @@
 import json
 import os
 import re
+import threading
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -80,6 +81,22 @@ class EventStore:
         self.events_dir.mkdir(parents=True, exist_ok=True)
         self.outcomes_dir.mkdir(parents=True, exist_ok=True)
         self.progress_dir.mkdir(parents=True, exist_ok=True)
+        self._ignored_lock = threading.Lock()
+        self._ignored_total = 0
+        self._ignored_files: list[str] = []
+
+    def record_ignored_scope(self, filename: str) -> None:
+        """Conta desde o início do daemon, sem criar incidentes nem guardar o evento."""
+        with self._ignored_lock:
+            self._ignored_total += 1
+            if filename in self._ignored_files:
+                self._ignored_files.remove(filename)
+            self._ignored_files.insert(0, filename)
+            del self._ignored_files[5:]
+
+    def ignored_scope(self) -> dict[str, Any]:
+        with self._ignored_lock:
+            return {"total": self._ignored_total, "files": self._ignored_files.copy()}
 
     def _path(self, directory: Path, event_id: str, suffix: str = "") -> Path:
         """Arquivo de um incidente. Todo `event_id` vira caminho só por aqui."""

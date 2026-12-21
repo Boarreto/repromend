@@ -103,6 +103,47 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     return TestClient(api.app, base_url="http://127.0.0.1:8787", client=("127.0.0.1", 50000))
 
 
+def test_ignored_scope_is_visible_without_starting_a_job(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(api, "_docker_status", lambda: {"ok": False})
+    monkeypatch.setattr(api, "_run_healing_job", lambda *_: pytest.fail("unexpected repair"))
+    monkeypatch.setattr(api, "_run_external_job", lambda *_: pytest.fail("unexpected triage"))
+    assert client.get("/api/status").json()["ignored_scope"] == {"total": 0, "files": []}
+
+    payload = _event().model_dump(mode="json")
+    payload["culprit_file"] = "shared/alice@example.org/report.py\n\x1b[31m"
+    payload["exception_type"] = "ValueError\r\nalice@example.org"
+    for _ in range(2):
+        response = client.post("/events", json=payload)
+        assert response.status_code == 202
+        assert response.json() == {"status": "ignored", "reason": "file_outside_any_agent_scope"}
+
+    ignored = client.get("/api/status").json()["ignored_scope"]
+    assert ignored["total"] == 2
+    assert len(ignored["files"]) == 1
+    filename = ignored["files"][0]
+    assert "report.py" in filename
+    warning = next(r.getMessage() for r in caplog.records if "owner_paths" in r.getMessage())
+    assert filename in warning and "ValueError" in warning
+    assert "alice@example.org" not in warning
+    assert warning.isprintable()
+    assert client.get("/api/incidents").json() == {"incidents": []}
+
+
+def test_ignored_scope_bounds_recent_files(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(api, "_docker_status", lambda: {"ok": False})
+    for i in range(7):
+        payload = _event().model_dump(mode="json")
+        payload["culprit_file"] = f"shared/{i}.py"
+        assert client.post("/events", json=payload).status_code == 202
+
+    ignored = client.get("/api/status").json()["ignored_scope"]
+    assert ignored == {"total": 7, "files": [f"shared/{i}.py" for i in range(6, 1, -1)]}
+
+
 def test_ui_and_incident_endpoints(client: TestClient) -> None:
     page = client.get("/ui")
     assert page.status_code == 200 and "ReproMend" in page.text

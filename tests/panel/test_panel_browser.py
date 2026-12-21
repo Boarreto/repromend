@@ -20,6 +20,24 @@ class _ApiGate(Protocol):
     def release(self) -> None: ...
 
 
+def test_ignored_scope_shows_recent_files_as_text(
+    panel_page: Page, panel_url: str, api_gate: _ApiGate
+) -> None:
+    status = panel_page.request.get(f"{panel_url}/api/status").json()
+    status["ignored_scope"] = {"total": 3, "files": ["shared/<b>report</b>.py", "other.py"]}
+    api_gate.override_json("/api/status", status)
+    try:
+        panel_page.goto(f"{panel_url}/ui")
+        warning = panel_page.locator("#ignored-scope")
+        expect(warning).to_be_visible()
+        expect(warning).to_contain_text("3 eventos")
+        expect(warning).to_contain_text("owner_paths")
+        expect(warning).to_contain_text("shared/<b>report</b>.py")
+        expect(warning).to_contain_text("other.py")
+    finally:
+        api_gate.clear_override()
+
+
 def test_delayed_api_shows_skeleton_and_activity_does_not_jump(
     panel_page: Page,
     panel_url: str,

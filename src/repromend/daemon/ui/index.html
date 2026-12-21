@@ -812,6 +812,10 @@
       background: color-mix(in srgb, var(--warn) 10%, var(--panel));
     }
 
+    #ignored-scope {
+      overflow-wrap: anywhere;
+    }
+
     #setup-problems {
       margin: 16px 20px 0;
       overflow-wrap: anywhere;
@@ -4252,6 +4256,7 @@
           <button type="button" data-days="30">30 dias</button>
         </div>
       </div>
+      <div id="ignored-scope" class="banner" role="status" hidden></div>
       <section id="dash" aria-label="Resultados dos incidentes"></section>
       <h2 class="section-title">Situação do sistema</h2>
       <section id="status" aria-label="Situação do daemon" aria-live="polite"></section>
@@ -5636,6 +5641,15 @@
 
     function renderStatus(st) {
       renderProblems([st.state_problem, st.repo_problem]);
+      const ignored = st.ignored_scope;
+      const warning = document.getElementById("ignored-scope");
+      warning.hidden = !ignored?.total;
+      if (ignored?.total) {
+        const count = ignored.total === 1 ? "1 evento ignorado" : `${ignored.total} eventos ignorados`;
+        const text = `${count} desde o início do daemon. Confira os owner_paths dos agentes. ` +
+          `Arquivos recentes fora de escopo: ${ignored.files.join(", ")}`;
+        if (warning.textContent !== text) warning.textContent = text;
+      }
       const c = st.connections;
       const jobs = st.jobs;
       const busy = jobs.running > 0;
