@@ -404,7 +404,7 @@ def test_provider_icons_render_across_provider_menu_model_list_and_switcher(
 
 
 def test_diff_opens_line_by_line_and_survives_refresh(panel_page: Page, panel_url: str) -> None:
-    """"Ver diff" mostra só as linhas mudadas, numeradas, e não fecha quando a tela atualiza."""
+    """ "Ver diff" mostra só as linhas mudadas, numeradas, e não fecha quando a tela atualiza."""
     panel_page.goto(f"{panel_url}/ui#incidents/inc-fix-01")
     button = panel_page.get_by_role("button", name="Ver diff")
     expect(button).to_have_attribute("aria-expanded", "false")
@@ -500,9 +500,7 @@ def test_custom_calendar_and_scroll_preservation_across_refresh(
 
     # Abre stack trace e verifica que rolar #detail não reseta após múltiplos refresh().
     panel_page.locator("#detail summary", has_text="stack trace").click()
-    panel_page.evaluate(
-        "() => { const d = document.getElementById('detail'); d.scrollTop = 180; }"
-    )
+    panel_page.evaluate("() => { const d = document.getElementById('detail'); d.scrollTop = 180; }")
     before_scroll = panel_page.evaluate("() => document.getElementById('detail').scrollTop")
     if before_scroll > 0:
         panel_page.evaluate("async () => { await refresh(); await refresh(); }")

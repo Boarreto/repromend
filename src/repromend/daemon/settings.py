@@ -243,11 +243,7 @@ def _known_key(models: dict[str, ModelAccess], model: str, api_base: str | None)
     Com o servidor diferente não serve: a chave de um iria parar no outro.
     """
     for other, access in models.items():
-        if (
-            access.api_key
-            and _provider(other) == _provider(model)
-            and access.api_base == api_base
-        ):
+        if access.api_key and _provider(other) == _provider(model) and access.api_base == api_base:
             return access.api_key
     return None
 
@@ -259,9 +255,7 @@ def _remember(models: dict[str, ModelAccess], data: dict[str, str]) -> None:
 
 
 def _put(data: dict[str, str], model: str, access: ModelAccess) -> None:
-    for name, value in zip(
-        _MODEL_FIELDS, (model, access.api_key, access.api_base), strict=True
-    ):
+    for name, value in zip(_MODEL_FIELDS, (model, access.api_key, access.api_base), strict=True):
         if value:
             data[name] = value
         else:
@@ -384,9 +378,7 @@ class SettingsStore:
             self._commit(data, models)
 
     @staticmethod
-    def _key_for(
-        models: dict[str, ModelAccess], model: str, api_base: str | None
-    ) -> str | None:
+    def _key_for(models: dict[str, ModelAccess], model: str, api_base: str | None) -> str | None:
         known = models.get(model)
         if known and known.api_key and known.api_base == api_base:
             return known.api_key

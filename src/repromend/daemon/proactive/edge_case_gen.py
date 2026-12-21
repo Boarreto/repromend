@@ -204,9 +204,7 @@ class EdgeCaseProber:
         if head.setup_failed:
             raise RuntimeError(f"o setup da sandbox falhou na versão do PR:\n{head.output}")
         failing = {p: c for p, c in usable.items() if head.outcomes.get(p) == "failed"}
-        result.discarded += sum(
-            1 for p in usable if head.outcomes.get(p) in ("broken", "missing")
-        )
+        result.discarded += sum(1 for p in usable if head.outcomes.get(p) in ("broken", "missing"))
         if not failing:
             return result
 

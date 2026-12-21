@@ -60,9 +60,7 @@ def _md_code_block(
 
 def _format_finding(index: int, finding: ProactiveFinding) -> str:
     kind_label = _KIND_LABELS.get(finding.kind, finding.kind)
-    location = (
-        f"{finding.file}:{finding.function}" if finding.function else finding.file
-    )
+    location = f"{finding.file}:{finding.function}" if finding.function else finding.file
     lines = [
         f"#### {index}. [{kind_label}] {md_text(finding.title, limit=300)}",
         f"- **Local:** {md_code(location)}",

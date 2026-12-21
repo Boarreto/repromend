@@ -277,9 +277,7 @@ def _open_pr(
     try:
         return creator.create_fix_pr(agent.name, event, outcome, agent=agent, sandbox=sandbox)
     except Exception as exc:
-        logger.warning(
-            "PR do incidente %s não foi aberto: %s", event.event_id, _scrub(repr(exc))
-        )
+        logger.warning("PR do incidente %s não foi aberto: %s", event.event_id, _scrub(repr(exc)))
         draft = GitHubPRCreator(dry_run=True, drafts_dir=drafts_dir).create_fix_pr(
             agent.name, event, outcome, agent=agent, sandbox=sandbox
         )
@@ -393,9 +391,7 @@ def sanitize_incoming_event(event: ErrorEvent, *, external_adapter: bool = False
         cause.model_copy(
             update={
                 "message": (
-                    mask_personal_data(
-                        redact_secret_patterns(strip_url_secrets(cause.message))
-                    )
+                    mask_personal_data(redact_secret_patterns(strip_url_secrets(cause.message)))
                     if external_adapter
                     else redact_secret_patterns(strip_url_secrets(cause.message))
                 ),

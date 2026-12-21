@@ -148,9 +148,7 @@ def test_postgres_env_vars_expose_plain_libpq_url() -> None:
 
 
 def test_sandbox_env_is_parsed() -> None:
-    cfg = SandboxConfig.model_validate(
-        {"env": {"APP_ENV": "development"}, "timeout_seconds": 600}
-    )
+    cfg = SandboxConfig.model_validate({"env": {"APP_ENV": "development"}, "timeout_seconds": 600})
     assert cfg.env == {"APP_ENV": "development"}
     assert cfg.timeout_seconds == 600
 

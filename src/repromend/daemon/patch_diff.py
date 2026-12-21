@@ -77,6 +77,8 @@ def patch_diff(
             }
         )
     return {"commit": commit, "files": files}
+
+
 def unified_patch(
     repo_path: Path, commit_sha: str, patches: dict[str, str], test_path: str | None = None
 ) -> str:

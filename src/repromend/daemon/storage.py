@@ -253,9 +253,7 @@ class EventStore:
                 continue
             progress = self.read_progress(event_id)
             outcome = self._read_json(outcome_path)
-            agent_name = next(
-                (p["agent"] for p in progress if p.get("step") == "received"), None
-            )
+            agent_name = next((p["agent"] for p in progress if p.get("step") == "received"), None)
             inc_status = _status_of(progress, outcome)
             if wanted_agent is not None and (agent_name or "sem agente") != wanted_agent:
                 continue

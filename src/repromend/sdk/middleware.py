@@ -175,9 +175,7 @@ class ReproMendMiddleware:
         fallback = StackFrame(filename="unknown", lineno=0, function="unknown")
         culprit = app_frames[-1] if app_frames else (frames[-1] if frames else fallback)
 
-        headers = {
-            k.decode("latin-1"): v.decode("latin-1") for k, v in scope.get("headers", [])
-        }
+        headers = {k.decode("latin-1"): v.decode("latin-1") for k, v in scope.get("headers", [])}
         query_params = dict(parse_qsl(scope.get("query_string", b"").decode("latin-1")))
 
         parsed_body: Any = None

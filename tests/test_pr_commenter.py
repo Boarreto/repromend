@@ -157,7 +157,9 @@ def test_post_report_publishes_comment_on_pull_request_when_findings(
 
         def create_issue_comment(self, body: str) -> Any:
             recorded["body"] = body
-            return types.SimpleNamespace(html_url="https://github.com/dono/app/pull/42#issuecomment-1")
+            return types.SimpleNamespace(
+                html_url="https://github.com/dono/app/pull/42#issuecomment-1"
+            )
 
     class _FakeRepo:
         def get_pull(self, number: int) -> _FakePull:

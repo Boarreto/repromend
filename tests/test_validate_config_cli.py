@@ -44,10 +44,7 @@ def test_validate_config_broken_yaml_exits_2_without_traceback(tmp_path: Path) -
 def test_validate_config_missing_field_names_the_field(tmp_path: Path) -> None:
     path = tmp_path / "agent-scope.yaml"
     path.write_text(
-        "version: 1\n"
-        "agents:\n"
-        "  - name: estoque\n"
-        "    test_commands: {unit: 'pytest'}\n",
+        "version: 1\nagents:\n  - name: estoque\n    test_commands: {unit: 'pytest'}\n",
         encoding="utf-8",
     )
 

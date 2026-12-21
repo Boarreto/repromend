@@ -108,9 +108,7 @@ def test_unwritable_folder_does_not_stop_the_daemon(
     assert "gitignore" in caplog.text
 
 
-def test_panel_and_terminal_show_the_warning(
-    repo: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_panel_and_terminal_show_the_warning(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     state = repo / ".repromend"
     _save_key(state)
     _git(repo, "add", ".")

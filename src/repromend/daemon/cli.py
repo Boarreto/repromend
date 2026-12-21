@@ -129,8 +129,7 @@ def _load_scope_config_or_exit(path: Path) -> ScopeFileConfig:
         typer.echo(f"Arquivo de configuração não encontrado: {path}", err=True)
     except OSError as exc:
         typer.echo(
-            f"Não foi possível ler o arquivo de configuração {path}: "
-            f"{exc.strerror or exc}",
+            f"Não foi possível ler o arquivo de configuração {path}: {exc.strerror or exc}",
             err=True,
         )
     except UnicodeDecodeError:
@@ -218,15 +217,11 @@ def serve(
 
 @app.command()
 def smoke(
-    repo_path: Annotated[
-        Path, typer.Argument(help="Caminho do repositório alvo (ex: seu ERP)")
-    ],
+    repo_path: Annotated[Path, typer.Argument(help="Caminho do repositório alvo (ex: seu ERP)")],
     scope_file: Annotated[
         Path | None, typer.Option(help="Caminho customizado para agent-scope.yaml")
     ] = None,
-    agent_name: Annotated[
-        str | None, typer.Option(help="Nome do agente a testar")
-    ] = None,
+    agent_name: Annotated[str | None, typer.Option(help="Nome do agente a testar")] = None,
 ) -> None:
     """Executa smoke test na sandbox Docker + Postgres tmpfs sem chamar LLM."""
     resolved_repo = repo_path.resolve()
@@ -262,24 +257,16 @@ def smoke(
 
 @app.command()
 def replay(
-    event_file: Annotated[
-        str, typer.Argument(help="Caminho do JSON do evento ou event_id salvo")
-    ],
+    event_file: Annotated[str, typer.Argument(help="Caminho do JSON do evento ou event_id salvo")],
     repo_path: Annotated[
         Path | None,
         typer.Option(
             "--repo", "--repo-path", help="Pasta da aplicação. Sem ela, usa a da última vez"
         ),
     ] = None,
-    scope_file: Annotated[
-        Path | None, typer.Option(help="Caminho para agent-scope.yaml")
-    ] = None,
-    model: Annotated[
-        str | None, typer.Option(help="Modelo LiteLLM a usar")
-    ] = None,
-    state_dir: Annotated[
-        Path | None, typer.Option(help="Diretório de estado local")
-    ] = None,
+    scope_file: Annotated[Path | None, typer.Option(help="Caminho para agent-scope.yaml")] = None,
+    model: Annotated[str | None, typer.Option(help="Modelo LiteLLM a usar")] = None,
+    state_dir: Annotated[Path | None, typer.Option(help="Diretório de estado local")] = None,
     open_pr: Annotated[
         bool, typer.Option(help="Abre PR real no GitHub em vez de salvar rascunho")
     ] = False,
@@ -300,9 +287,7 @@ def replay(
     # Arquivo que existe é lido como arquivo; qualquer outra coisa é um event_id.
     as_file = Path(event_file)
     try:
-        event = load_event_file(as_file) if as_file.is_file() else store.load_event(
-            str(event_file)
-        )
+        event = load_event_file(as_file) if as_file.is_file() else store.load_event(str(event_file))
     except FileNotFoundError:
         typer.echo(f"Evento não encontrado: {event_file}", err=True)
         raise typer.Exit(code=1) from None
@@ -348,9 +333,7 @@ def replay(
 
     pr_result = None
     if outcome.status == "fixed":
-        pr_creator = GitHubPRCreator(
-            dry_run=not open_pr, drafts_dir=resolved_state / "pr_drafts"
-        )
+        pr_creator = GitHubPRCreator(dry_run=not open_pr, drafts_dir=resolved_state / "pr_drafts")
         pr_result = pr_creator.create_fix_pr(
             agent.name, event, outcome, agent=agent, sandbox=config.sandbox
         )
@@ -388,9 +371,7 @@ def audit_pr(
     scope_file: Annotated[
         Path | None, typer.Option("--scope-file", help="Caminho para agent-scope.yaml")
     ] = None,
-    model: Annotated[
-        str | None, typer.Option("--model", help="Modelo LiteLLM a usar")
-    ] = None,
+    model: Annotated[str | None, typer.Option("--model", help="Modelo LiteLLM a usar")] = None,
     state_dir: Annotated[
         Path | None, typer.Option("--state-dir", help="Diretório de estado local")
     ] = None,
@@ -404,9 +385,7 @@ def audit_pr(
             help="Publica comentário no PR no GitHub em vez de salvar só rascunho",
         ),
     ] = False,
-    as_json: Annotated[
-        bool, typer.Option("--json", help="Imprime os relatórios em JSON")
-    ] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Imprime os relatórios em JSON")] = False,
 ) -> None:
     """Audita as alterações de um Pull Request nos agentes com modo proativo ativo."""
     resolved_repo = (repo_path or Path(os.getenv("REPROMEND_REPO_PATH", "."))).resolve()
