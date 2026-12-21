@@ -140,7 +140,10 @@ cd C:\path\to\your-app
 repromend init       # creates agent-scope.yaml in the current folder (never overwrites an existing file)
 ```
 
-The generated file includes a Postgres + Alembic example. Tailor it to your project:
+If your project has no database, run `repromend init --template minimal` instead.
+It omits `sandbox.postgres` and `sandbox.setup_commands`. The default (`--template postgres`) includes Postgres and an Alembic migration.
+
+Tailor the generated file to your project:
 
 - `sandbox.base_image`: the Docker image you will build in Step 3.
 - `sandbox.postgres`: remove this block if your tests do not need a database. When present, the sandbox starts an empty in-memory Postgres container and injects `DATABASE_URL` (`psycopg` driver), `REPROMEND_PG_URL`, and `REPROMEND_PG_HOST`, `_PORT`, `_USER`, `_PASSWORD`, and `_DB`.

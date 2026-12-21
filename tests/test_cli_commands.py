@@ -16,6 +16,7 @@ from typer.testing import CliRunner
 
 from repromend import __version__
 from repromend.daemon import api, cli
+from repromend.schemas.config import load_scope_config
 
 VALID_CONFIG = (
     "version: 1\n"
@@ -53,16 +54,40 @@ def test_init_creates_scope_file(tmp_path: Path) -> None:
 
     assert result.exit_code == 0
     assert "Criado" in result.output
-    content = target.read_text(encoding="utf-8")
-    assert "agents:" in content
-    assert "module-guardian" in content
+    config = load_scope_config(target)
+    assert config.agents[0].name == "module-guardian"
+    assert config.sandbox.postgres is not None
+    assert config.sandbox.setup_commands == ["alembic upgrade head"]
 
 
-def test_init_refuses_to_overwrite_existing_file(tmp_path: Path) -> None:
+def test_init_minimal_omits_database_and_setup(tmp_path: Path) -> None:
+    target = tmp_path / "agent-scope.yaml"
+
+    result = CliRunner().invoke(cli.app, ["init", "--template", "minimal", "--output", str(target)])
+
+    assert result.exit_code == 0
+    config = load_scope_config(target)
+    assert config.agents[0].name == "module-guardian"
+    assert config.sandbox.postgres is None
+    assert config.sandbox.setup_commands == []
+    assert config.sandbox.model_fields_set.isdisjoint({"postgres", "setup_commands"})
+
+
+def test_init_unknown_template_creates_no_file(tmp_path: Path) -> None:
+    target = tmp_path / "agent-scope.yaml"
+
+    result = CliRunner().invoke(cli.app, ["init", "--template", "unknown", "--output", str(target)])
+
+    assert result.exit_code == 2
+    assert not target.exists()
+
+
+@pytest.mark.parametrize("template", ["postgres", "minimal"])
+def test_init_refuses_to_overwrite_existing_file(tmp_path: Path, template: str) -> None:
     target = tmp_path / "agent-scope.yaml"
     target.write_text("original\n", encoding="utf-8")
 
-    result = CliRunner().invoke(cli.app, ["init", "--output", str(target)])
+    result = CliRunner().invoke(cli.app, ["init", "--template", template, "--output", str(target)])
 
     assert result.exit_code == 1
     assert "já existe" in result.output

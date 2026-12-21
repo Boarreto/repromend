@@ -108,7 +108,10 @@ cd C:\caminho\do\seu-app
 repromend init       # cria agent-scope.yaml na pasta atual (não sobrescreve um que já exista)
 ```
 
-O arquivo gerado é um exemplo com Postgres e Alembic. Ajuste para o seu projeto:
+Se o seu projeto não usa banco de dados, rode `repromend init --template minimal` no lugar de `repromend init`.
+O arquivo sai sem `sandbox.postgres` e `sandbox.setup_commands`. O modelo padrão (`--template postgres`) inclui Postgres e uma migração do Alembic.
+
+Ajuste o arquivo gerado para o seu projeto:
 
 - `sandbox.base_image`: a imagem que você vai montar no passo 3.
 - `sandbox.postgres`: apague o bloco se os testes não usam banco. Com ele, a sandbox sobe um Postgres vazio em memória e passa ao container `DATABASE_URL` (com o driver psycopg), `REPROMEND_PG_URL` e `REPROMEND_PG_HOST`, `_PORT`, `_USER`, `_PASSWORD` e `_DB`.
