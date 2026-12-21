@@ -629,7 +629,7 @@ def test_calendar_repeat_month_navigation(panel_page: Page, panel_url: str) -> N
     panel_page.keyboard.press("Enter")
     panel_page.keyboard.press("Enter")
     expect(previous).to_be_focused()
-    expect(panel_page.locator('.cal-day:not(.out)').first).to_have_attribute(
+    expect(panel_page.locator(".cal-day:not(.out)").first).to_have_attribute(
         "data-ymd", "2024-01-01"
     )
     expect(field).to_have_value("15/03/2024")
