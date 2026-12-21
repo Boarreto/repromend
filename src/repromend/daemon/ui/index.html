@@ -3331,6 +3331,11 @@
       margin: 0;
     }
 
+    #cooldowns-box .feed {
+      max-height: 18rem;
+      overflow-y: auto;
+    }
+
     /* Fluxo direcionado do CICLO com setas e marcadores ao vivo */
     .flow-head {
       display: flex;
@@ -6498,7 +6503,7 @@
                 }
               },
             }, "Limpar todos")),
-          el("ul", { class: "feed" }, cooldowns.slice(0, 10).map((cd) => el("li", {},
+          el("ul", { class: "feed", tabindex: "0", "aria-label": "Fingerprints em cooldown" }, cooldowns.map((cd) => el("li", {},
             el("span", { class: "when" }, time(cd.last_triggered_at)),
             el("b", {}, cd.agent_name),
             el("code", {}, cd.fingerprint),

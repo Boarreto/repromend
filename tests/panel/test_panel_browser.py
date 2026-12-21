@@ -459,6 +459,34 @@ def test_incident_search_and_date_filters_and_guardians_card(
     expect(panel_page.locator("#list .item")).to_have_count(14)
 
 
+def test_all_counted_cooldowns_can_be_released(panel_page: Page, panel_url: str) -> None:
+    from repromend.daemon import api
+
+    fingerprints = [f"panel-cooldown-{i:02d}" for i in range(12)]
+    for fingerprint in fingerprints:
+        api.cooldown_store.should_process(fingerprint, "estoque-guardian", 20)
+    try:
+        panel_page.goto(f"{panel_url}/ui")
+        box = panel_page.locator("#cooldowns-box")
+        expect(box.get_by_role("heading")).to_have_text("Deduplicação (Cooldown · 12)")
+        rows = box.locator(".feed li")
+        expect(rows).to_have_count(12)
+        assert box.locator(".feed").evaluate("list => list.scrollHeight > list.clientHeight")
+        last = rows.last
+        fingerprint = last.locator("code").inner_text()
+        last.get_by_role("button", name="Liberar").click()
+        expect(box.get_by_role("heading")).to_have_text("Deduplicação (Cooldown · 11)")
+        expect(rows).to_have_count(11)
+        expect(box).not_to_contain_text(fingerprint)
+        response = panel_page.request.get(f"{panel_url}/api/cooldowns")
+        assert {entry["fingerprint"] for entry in response.json()["cooldowns"]} == (
+            set(fingerprints) - {fingerprint}
+        )
+    finally:
+        for fingerprint in fingerprints:
+            api.cooldown_store.clear(fingerprint)
+
+
 def test_guardian_memory_crud_and_patch_button(
     panel_page: Page,
     panel_url: str,
