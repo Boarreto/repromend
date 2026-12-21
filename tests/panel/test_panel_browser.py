@@ -570,3 +570,48 @@ def test_incident_list_is_keyboard_accessible_and_keeps_focus(
     third.focus()
     panel_page.keyboard.press("Space")
     expect(panel_page).to_have_url(re.compile(rf"#incidents/{third_id}$"))
+
+
+def test_calendar_keyboard(panel_page: Page, panel_url: str) -> None:
+    panel_page.goto(f"{panel_url}/ui#incidents")
+    field = panel_page.locator("#filter-from")
+    field.click()
+    expect(field).to_be_focused()
+    field.press("Escape")
+    field.fill("31/01/2024")
+    field.press("Tab")
+    panel_page.locator('[data-cal-for="filter-from"]').press("Enter")
+    expect(panel_page.locator('.cal-day[tabindex="0"]')).to_have_count(1)
+    for key, expected in [
+        ("PageDown", "2024-02-29"),
+        ("ArrowRight", "2024-03-01"),
+        ("ArrowUp", "2024-02-23"),
+        ("ArrowLeft", "2024-02-22"),
+        ("ArrowDown", "2024-02-29"),
+        ("PageUp", "2024-01-29"),
+    ]:
+        panel_page.keyboard.press(key)
+        expect(panel_page.locator(".cal-day:focus")).to_have_attribute("data-ymd", expected)
+    panel_page.keyboard.press("Enter")
+    expect(field).to_have_value("29/01/2024")
+    expect(field).to_be_focused()
+    field.press("ArrowDown")
+    expect(panel_page.locator(".cal-day:focus")).to_have_attribute("data-ymd", "2024-01-29")
+    panel_page.keyboard.press("Escape")
+    expect(field).to_be_focused()
+
+
+def test_calendar_repeat_month_navigation(panel_page: Page, panel_url: str) -> None:
+    panel_page.goto(f"{panel_url}/ui#incidents")
+    field = panel_page.locator("#filter-from")
+    field.fill("15/03/2024")
+    field.press("ArrowDown")
+    previous = panel_page.locator(".cal-nav button").first
+    previous.focus()
+    panel_page.keyboard.press("Enter")
+    panel_page.keyboard.press("Enter")
+    expect(previous).to_be_focused()
+    expect(panel_page.locator('.cal-day:not(.out)').first).to_have_attribute(
+        "data-ymd", "2024-01-01"
+    )
+    expect(field).to_have_value("15/03/2024")

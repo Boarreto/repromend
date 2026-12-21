@@ -7900,7 +7900,8 @@
       loadList(true).then(() => loadDetail(true));
     }
 
-    function closeCalendar() {
+    function closeCalendar(restoreFocus = true) {
+      if (restoreFocus && calTargetId) document.getElementById(calTargetId).focus();
       calPop.hidden = true;
       for (const b of document.querySelectorAll(".date-btn")) {
         b.setAttribute("aria-expanded", "false");
@@ -7917,11 +7918,13 @@
       applyFilterAndReload();
     }
 
-    function renderCalendar() {
+    function renderCalendar(cursor) {
       if (!calTargetId) return;
       const activeYmd = calTargetId === "filter-from" ? listFilter.from : listFilter.to;
       const todayYmd = toYmd(new Date());
       const firstOfMonth = new Date(calYear, calMonth, 1);
+      const visible = (ymd) => ymd && ymd.slice(0, 7) === toYmd(firstOfMonth).slice(0, 7);
+      const focusYmd = cursor || [activeYmd, todayYmd].find(visible) || toYmd(firstOfMonth);
       const startOffset = firstOfMonth.getDay();
       const title = firstOfMonth.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
 
@@ -7941,6 +7944,7 @@
           type: "button",
           class: cls.join(" "),
           "data-ymd": ymd,
+          tabindex: ymd === focusYmd ? "0" : "-1",
           "aria-pressed": String(ymd === activeYmd),
           onclick: () => setCalendarDate(calTargetId, ymd),
         }, String(dayDate.getDate())));
@@ -7956,6 +7960,7 @@
                 calMonth -= 1;
                 if (calMonth < 0) { calMonth = 11; calYear -= 1; }
                 renderCalendar();
+                calPop.querySelector(".cal-nav button:first-child").focus();
               },
             }, "‹"),
             el("button", {
@@ -7964,6 +7969,7 @@
                 calMonth += 1;
                 if (calMonth > 11) { calMonth = 0; calYear += 1; }
                 renderCalendar();
+                calPop.querySelector(".cal-nav button:last-child").focus();
               },
             }, "›"),
           )),
@@ -7987,7 +7993,32 @@
       );
     }
 
-    function openCalendar(targetId) {
+    function focusCalendarDay() {
+      calPop.querySelector('.cal-day[tabindex="0"]').focus();
+    }
+
+    calPop.addEventListener("keydown", (ev) => {
+      const ymd = ev.target.dataset.ymd;
+      if (!ymd || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      const day = localDayBound(ymd, false);
+      const offset = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[ev.key];
+      if (offset) {
+        day.setDate(day.getDate() + offset);
+      } else if (ev.key === "PageUp" || ev.key === "PageDown") {
+        const month = day.getMonth() + (ev.key === "PageUp" ? -1 : 1);
+        const last = new Date(day.getFullYear(), month + 1, 0).getDate();
+        day.setMonth(month, Math.min(day.getDate(), last));
+      } else {
+        return;
+      }
+      ev.preventDefault();
+      calYear = day.getFullYear();
+      calMonth = day.getMonth();
+      renderCalendar(toYmd(day));
+      focusCalendarDay();
+    });
+
+    function openCalendar(targetId, focusDay = true) {
       const anchor = document.getElementById(targetId);
       if (!anchor) return;
       calTargetId = targetId;
@@ -7997,6 +8028,7 @@
       calMonth = (base || new Date()).getMonth();
       renderCalendar();
       calPop.hidden = false;
+      if (focusDay) focusCalendarDay();
 
       const rect = anchor.getBoundingClientRect();
       const popW = calPop.offsetWidth || 264;
@@ -8036,7 +8068,12 @@
         const ymd = id === "filter-from" ? listFilter.from : listFilter.to;
         inp.value = formatDisplayDate(ymd);
       };
-      inp.onclick = () => openCalendar(id);
+      inp.onclick = () => openCalendar(id, false);
+      inp.onkeydown = (ev) => {
+        if (ev.key !== "ArrowDown") return;
+        ev.preventDefault();
+        openCalendar(id);
+      };
     }
     for (const btn of document.querySelectorAll(".date-btn")) {
       btn.onclick = () => {
@@ -8049,7 +8086,7 @@
       if (calPop.hidden) return;
       if (calPop.contains(ev.target)) return;
       if (ev.target.closest && ev.target.closest(".date-input-wrap")) return;
-      closeCalendar();
+      closeCalendar(false);
     });
     addEventListener("keydown", (ev) => {
       if (ev.key === "Escape" && !calPop.hidden) closeCalendar();
