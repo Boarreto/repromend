@@ -459,6 +459,34 @@ def test_incident_search_and_date_filters_and_guardians_card(
     expect(panel_page.locator("#list .item")).to_have_count(14)
 
 
+def test_all_counted_cooldowns_can_be_released(panel_page: Page, panel_url: str) -> None:
+    from repromend.daemon import api
+
+    fingerprints = [f"panel-cooldown-{i:02d}" for i in range(12)]
+    for fingerprint in fingerprints:
+        api.cooldown_store.should_process(fingerprint, "estoque-guardian", 20)
+    try:
+        panel_page.goto(f"{panel_url}/ui")
+        box = panel_page.locator("#cooldowns-box")
+        expect(box.get_by_role("heading")).to_have_text("Deduplicação (Cooldown · 12)")
+        rows = box.locator(".feed li")
+        expect(rows).to_have_count(12)
+        assert box.locator(".feed").evaluate("list => list.scrollHeight > list.clientHeight")
+        last = rows.last
+        fingerprint = last.locator("code").inner_text()
+        last.get_by_role("button", name="Liberar").click()
+        expect(box.get_by_role("heading")).to_have_text("Deduplicação (Cooldown · 11)")
+        expect(rows).to_have_count(11)
+        expect(box).not_to_contain_text(fingerprint)
+        response = panel_page.request.get(f"{panel_url}/api/cooldowns")
+        assert {entry["fingerprint"] for entry in response.json()["cooldowns"]} == (
+            set(fingerprints) - {fingerprint}
+        )
+    finally:
+        for fingerprint in fingerprints:
+            api.cooldown_store.clear(fingerprint)
+
+
 def test_guardian_memory_crud_and_patch_button(
     panel_page: Page,
     panel_url: str,
@@ -473,10 +501,59 @@ def test_guardian_memory_crud_and_patch_button(
     expect(card).to_contain_text("Validar divisor antes da divisão.")
 
     card.locator(".memory-del").first.click()
+    panel_page.get_by_role("dialog", name="Remover invariante?").get_by_role(
+        "button", name="Remover"
+    ).click()
     expect(card).not_to_contain_text("Validar divisor antes da divisão.")
 
     panel_page.goto(f"{panel_url}/ui#incidents/inc-fix-01")
     expect(panel_page.get_by_role("button", name="Baixar .patch")).to_be_visible()
+
+
+def test_guardian_memory_removal_requires_confirmation(
+    panel_page: Page,
+    panel_url: str,
+) -> None:
+    """Cancelar e Escape mantêm a memória. Só a confirmação envia DELETE."""
+    panel_page.goto(f"{panel_url}/ui")
+    card = panel_page.locator('#guardians .guardian-item[data-agent="estoque-guardian"]')
+    deletes: list[str] = []
+    panel_page.on(
+        "request",
+        lambda req: deletes.append(req.url) if req.method == "DELETE" else None,
+    )
+    note = "Confirmar antes de remover a memória."
+    card.locator("form.memory-form input").fill(note)
+    card.locator("form.memory-form button").click()
+
+    remove = card.get_by_role("button", name="Remover invariante 1 de estoque-guardian")
+    remove.focus()
+    panel_page.keyboard.press("Enter")
+    dialog = panel_page.get_by_role("dialog", name="Remover invariante?")
+    expect(dialog).to_be_visible()
+    expect(dialog).to_contain_text(note)
+    cancel = dialog.get_by_role("button", name="Cancelar")
+    expect(cancel).to_be_focused()
+
+    panel_page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+    expect(remove).to_be_focused()
+    expect(card).to_contain_text(note)
+
+    remove.click()
+    dialog.get_by_role("button", name="Cancelar").click()
+    expect(dialog).to_be_hidden()
+    expect(remove).to_be_focused()
+    expect(card).to_contain_text(note)
+
+    assert not deletes
+    remove.press("Enter")
+    expect(cancel).to_be_focused()
+    panel_page.keyboard.press("Tab")
+    expect(dialog.get_by_role("button", name="Remover")).to_be_focused()
+    panel_page.keyboard.press("Enter")
+    expect(card).not_to_contain_text(note)
+    assert deletes == [f"{panel_url}/api/agents/estoque-guardian/memory/0"]
 
 
 def test_custom_calendar_and_scroll_preservation_across_refresh(

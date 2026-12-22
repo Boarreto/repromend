@@ -117,8 +117,7 @@ def init(
     except OSError as exc:
         # A folder path, a read-only location, etc. — report the path and why
         # it cannot be written instead of leaking a traceback.
-        reason = exc.strerror or str(exc)
-        typer.echo(f"Não foi possível criar {target}: {reason}", err=True)
+        typer.echo(f"Não foi possível gravar o arquivo {target}: {exc.strerror or exc}", err=True)
         raise typer.Exit(code=1) from None
     typer.echo(f"Criado {target} com sucesso.")
 
