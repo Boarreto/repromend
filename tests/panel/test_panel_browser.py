@@ -708,3 +708,74 @@ def test_calendar_repeat_month_navigation(panel_page: Page, panel_url: str) -> N
         "data-ymd", "2024-01-01"
     )
     expect(field).to_have_value("15/03/2024")
+
+
+def test_mascot_does_not_cover_or_block_the_draft_link(
+    panel_page: Page, panel_url: str, api_gate: _ApiGate
+) -> None:
+    """Robô na tela não cobre nem bloqueia o "abrir rascunho" do incidente (#61)."""
+    detail = panel_page.request.get(f"{panel_url}/api/incidents/inc-fix-01").json()
+    detail["pr_draft"] = "# Rascunho fictício\n\nCorreção validada na sandbox."
+    api_gate.override_json("/api/incidents/inc-fix-01", detail)
+    # Robô visível, mas parado no canto: a patrulha não pode movê-lo no meio do teste.
+    panel_page.add_init_script("localStorage.setItem('repromend.bot', 'corner')")
+    try:
+        panel_page.goto(f"{panel_url}/ui#incidents/inc-fix-01")
+        mascot = panel_page.locator("#mascot")
+        expect(mascot).to_be_visible()
+        draft = panel_page.locator("#detail summary", has_text="abrir rascunho")
+        expect(draft).to_be_visible()
+
+        # Rolando o detalhe até o fim, o rascunho termina acima da faixa do robô:
+        # nada do fim da tela fica preso embaixo dele.
+        panel_page.evaluate(
+            "() => { const d = document.getElementById('detail'); d.scrollTop = d.scrollHeight; }"
+        )
+        draft_box = draft.bounding_box()
+        mascot_box = mascot.bounding_box()
+        assert draft_box is not None and mascot_box is not None
+        assert draft_box["y"] + draft_box["height"] <= mascot_box["y"] + 1, (
+            "abrir rascunho termina sob o robô mesmo com o detalhe rolado até o fim"
+        )
+
+        # Alinha o robô bem sobre o "abrir rascunho", como na patrulha.
+        panel_page.evaluate(
+            """() => {
+              const box = document.getElementById('mascot');
+              const summary = [...document.querySelectorAll('#detail summary')]
+                .find((el) => el.textContent.includes('abrir rascunho'));
+              const detailEl = document.getElementById('detail');
+              const m = box.getBoundingClientRect();
+              const s = summary.getBoundingClientRect();
+              box.style.transitionDuration = '0s';
+              box.style.transform =
+                `translateX(${s.x + s.width / 2 - (m.x + m.width / 2)}px)`;
+              detailEl.scrollTop += (s.y + s.height / 2) - (m.y + m.height / 2);
+            }"""
+        )
+        draft_box = draft.bounding_box()
+        mascot_box = mascot.bounding_box()
+        assert draft_box is not None and mascot_box is not None
+        overlaps = (
+            draft_box["x"] < mascot_box["x"] + mascot_box["width"]
+            and mascot_box["x"] < draft_box["x"] + draft_box["width"]
+            and draft_box["y"] < mascot_box["y"] + mascot_box["height"]
+            and mascot_box["y"] < draft_box["y"] + draft_box["height"]
+        )
+        assert overlaps, "o robô não ficou sobre o abrir rascunho; teste não prova nada"
+
+        # Sobre o conteúdo ele fica translúcido e o clique atravessa.
+        style = panel_page.evaluate(
+            """() => ({
+              opacity: getComputedStyle(document.querySelector('#mascot svg')).opacity,
+              pointerEvents: getComputedStyle(document.getElementById('mascot-bot'))
+                .pointerEvents,
+            })"""
+        )
+        assert float(style["opacity"]) <= 0.3
+        assert style["pointerEvents"] == "none"
+
+        draft.click()
+        expect(panel_page.locator("#detail pre", has_text="Rascunho fictício")).to_be_visible()
+    finally:
+        api_gate.clear_override()
