@@ -57,6 +57,9 @@
       --run: var(--rm-cyan);
       --code-bg: var(--rm-bg-canvas);
       --sel: var(--rm-bg-surface-3);
+      /* Faixa do robô no rodapé (72px + 16px da borda, com folga): quem rola
+         reserva isto embaixo para nada ficar preso sob ele. */
+      --mascot-clear: 112px;
     }
 
     [data-theme="light"] {
@@ -608,7 +611,7 @@
       }
 
       #detail {
-        padding: 14px 12px 40px;
+        padding: 14px 12px var(--mascot-clear);
       }
 
       header {
@@ -702,7 +705,8 @@
 
     #detail {
       overflow-y: auto;
-      padding: 20px 24px 60px;
+      padding: 20px 24px var(--mascot-clear);
+      scroll-padding-bottom: var(--mascot-clear);
     }
 
     #detail .placeholder {
@@ -1813,6 +1817,24 @@
       filter: brightness(1.5);
     }
 
+    /* Na tela do incidente o robô patrulha sobre a linha do tempo: translúcido
+       e com o clique atravessando, ele não esconde texto nem bloqueia links
+       (ex.: "abrir rascunho"). Nas outras telas segue opaco e clicável. */
+    body:has(main#incidents:not(.hide)) #mascot svg,
+    body:has(main#incidents:not(.hide)) #mascot .bubble {
+      opacity: .25;
+    }
+
+    body:has(main#incidents:not(.hide)) #mascot button,
+    body:has(main#incidents:not(.hide)) #mascot .bubble {
+      pointer-events: none;
+    }
+
+    body:has(main#incidents:not(.hide)) #mascot:focus-within svg,
+    body:has(main#incidents:not(.hide)) #mascot:focus-within .bubble {
+      opacity: 1;
+    }
+
     /* Reações e comportamentos raros. */
     #mascot.jump svg {
       animation: jump .55s ease-out;
@@ -1952,6 +1974,10 @@
     }
 
     @media (max-width: 760px) {
+      :root {
+        --mascot-clear: 88px;
+      }
+
       #mascot svg {
         width: 48px;
         height: 54px;
@@ -2352,7 +2378,8 @@
     }
 
     #list {
-      padding: 6px 0;
+      padding: 6px 0 var(--mascot-clear);
+      scroll-padding-bottom: var(--mascot-clear);
       border-right: 0;
       background: none;
       flex: 1;
