@@ -122,46 +122,65 @@ def init(
     typer.echo(f"Criado {target} com sucesso.")
 
 
-def _load_scope_config_or_exit(path: Path) -> ScopeFileConfig:
+def _load_scope_config_or_exit(path: Path, *, as_json: bool = False) -> ScopeFileConfig:
     """Carrega o agent-scope.yaml ou sai com código 2 e uma mensagem clara.
 
     Sem traceback: arquivo ausente, ilegível ou fora de UTF-8, YAML quebrado e
-    campo errado são erros de quem configurou, não do programa.
+    campo errado são erros de quem configurou, não do programa. Com ``as_json``,
+    o erro sai como um único objeto JSON em stdout, para consumo em CI.
     """
+    errors: list[str] = []
+    header: str | None = None
     try:
         return load_scope_config(path)
     except FileNotFoundError:
-        typer.echo(f"Arquivo de configuração não encontrado: {path}", err=True)
+        errors = [f"Arquivo de configuração não encontrado: {path}"]
     except OSError as exc:
-        typer.echo(
-            f"Não foi possível ler o arquivo de configuração {path}: {exc.strerror or exc}",
-            err=True,
-        )
+        errors = [
+            f"Não foi possível ler o arquivo de configuração {path}: {exc.strerror or exc}"
+        ]
     except UnicodeDecodeError:
-        typer.echo(
+        errors = [
             f"O arquivo de configuração não está em UTF-8: {path}. "
-            "Salve-o como UTF-8 e tente de novo.",
-            err=True,
-        )
+            "Salve-o como UTF-8 e tente de novo."
+        ]
     except yaml.YAMLError as exc:
         problem = getattr(exc, "problem", None) or str(exc)
         mark = getattr(exc, "problem_mark", None)
         where = f" (linha {mark.line + 1}, coluna {mark.column + 1})" if mark else ""
-        typer.echo(f"YAML inválido em {path}: {problem}{where}", err=True)
+        errors = [f"YAML inválido em {path}: {problem}{where}"]
     except ValidationError as exc:
-        typer.echo(f"Configuração inválida em {path}:", err=True)
-        for error in exc.errors():
-            field = ".".join(str(part) for part in error["loc"]) or "(raiz)"
-            message = "campo obrigatório" if error["type"] == "missing" else error["msg"]
-            typer.echo(f"  {field}: {message}", err=True)
+        header = f"Configuração inválida em {path}:"
+        for detail in exc.errors():
+            field = ".".join(str(part) for part in detail["loc"]) or "(raiz)"
+            message = "campo obrigatório" if detail["type"] == "missing" else detail["msg"]
+            errors.append(f"{field}: {message}")
+    if as_json:
+        payload = {"ok": False, "path": str(path), "errors": errors}
+        typer.echo(json.dumps(payload, ensure_ascii=False))
+    else:
+        if header is not None:
+            typer.echo(header, err=True)
+        for error in errors:
+            typer.echo(f"  {error}" if header is not None else error, err=True)
     raise typer.Exit(code=2) from None
 
 
 @app.command("validate-config")
-def validate_config(path: Path | None = None) -> None:
+def validate_config(
+    path: Path | None = None,
+    as_json: Annotated[
+        bool, typer.Option("--json", help="Imprime o resultado em JSON (para CI).")
+    ] = False,
+) -> None:
     """Valida a sintaxe e os contratos do agent-scope.yaml."""
-    cfg = _load_scope_config_or_exit(path or Path("agent-scope.yaml"))
-    typer.echo(f"Configuração válida: {len(cfg.agents)} agente(s) configurado(s).")
+    target = path or Path("agent-scope.yaml")
+    cfg = _load_scope_config_or_exit(target, as_json=as_json)
+    if as_json:
+        payload = {"ok": True, "path": str(target), "agents": len(cfg.agents), "errors": []}
+        typer.echo(json.dumps(payload, ensure_ascii=False))
+    else:
+        typer.echo(f"Configuração válida: {len(cfg.agents)} agente(s) configurado(s).")
 
 
 @app.command()
