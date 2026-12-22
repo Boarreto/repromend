@@ -94,6 +94,32 @@ def test_init_refuses_to_overwrite_existing_file(tmp_path: Path, template: str) 
     assert target.read_text(encoding="utf-8") == "original\n"
 
 
+@pytest.mark.parametrize("template", ["postgres", "minimal"])
+def test_init_rejects_directory_output(tmp_path: Path, template: str) -> None:
+    target = tmp_path / "scope-folder"
+    target.mkdir()
+
+    result = CliRunner().invoke(cli.app, ["init", "--template", template, "--output", str(target)])
+
+    assert result.exit_code == 1
+    assert str(target) in result.stderr
+    assert "Traceback" not in result.output
+    assert isinstance(result.exception, SystemExit)
+    assert target.is_dir()
+
+
+def test_init_rejects_missing_parent_directory(tmp_path: Path) -> None:
+    target = tmp_path / "missing" / "agent-scope.yaml"
+
+    result = CliRunner().invoke(cli.app, ["init", "--output", str(target)])
+
+    assert result.exit_code == 1
+    assert "Não foi possível gravar" in result.stderr
+    assert str(target) in result.stderr
+    assert isinstance(result.exception, SystemExit)
+    assert not target.exists()
+
+
 # ---------- smoke ----------
 
 
