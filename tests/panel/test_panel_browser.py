@@ -498,9 +498,7 @@ def test_guardian_memory_removal_requires_confirmation(
     card.locator("form.memory-form input").fill(note)
     card.locator("form.memory-form button").click()
 
-    remove = card.get_by_role(
-        "button", name="Remover invariante 1 de estoque-guardian"
-    )
+    remove = card.get_by_role("button", name="Remover invariante 1 de estoque-guardian")
     remove.focus()
     panel_page.keyboard.press("Enter")
     dialog = panel_page.get_by_role("dialog", name="Remover invariante?")
