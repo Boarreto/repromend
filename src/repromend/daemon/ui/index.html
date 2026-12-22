@@ -8019,13 +8019,28 @@
       calTargetId = null;
     }
 
-    function setCalendarDate(targetId, ymd) {
+    function applyCalendarDate(targetId, ymd) {
       if (targetId === "filter-from") listFilter.from = ymd;
       else listFilter.to = ymd;
       const input = document.getElementById(targetId);
       if (input) input.value = formatDisplayDate(ymd);
-      closeCalendar();
       applyFilterAndReload();
+    }
+
+    // Os botões "Limpar" e "Hoje" resolvem a data e fecham o calendário.
+    function setCalendarDate(targetId, ymd) {
+      closeCalendar();
+      applyCalendarDate(targetId, ymd);
+    }
+
+    // Clicar num dia mantém o calendário aberto, para conferir o intervalo ou trocar de dia.
+    function pickCalendarDay(ymd) {
+      applyCalendarDate(calTargetId, ymd);
+      const day = localDayBound(ymd, false);
+      calYear = day.getFullYear();
+      calMonth = day.getMonth();
+      renderCalendar(ymd);
+      focusCalendarDay();
     }
 
     function renderCalendar(cursor) {
@@ -8056,7 +8071,7 @@
           "data-ymd": ymd,
           tabindex: ymd === focusYmd ? "0" : "-1",
           "aria-pressed": String(ymd === activeYmd),
-          onclick: () => setCalendarDate(calTargetId, ymd),
+          onclick: () => pickCalendarDay(ymd),
         }, String(dayDate.getDate())));
       }
 
