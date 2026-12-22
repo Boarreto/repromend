@@ -127,7 +127,8 @@ def test_init_with_folder_output_has_no_traceback(tmp_path: Path) -> None:
     result = CliRunner().invoke(cli.app, ["init", "--output", str(target)])
 
     assert result.exit_code == 1
-    assert "Não foi possível gravar" in result.output
+    # Numa pasta, Linux e macOS respondem "já existe"; o Windows nega a permissão.
+    assert "Arquivo já existe" in result.output or "Não foi possível gravar" in result.output
     assert str(target) in result.output
     assert "Traceback" not in result.output
 
