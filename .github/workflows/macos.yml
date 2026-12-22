@@ -3,7 +3,7 @@ name: macOS tests
 # macOS coverage lives here, off the required push/PR matrix in ci.yml:
 # a macOS runner shortage must not turn `main` red or block merges, but
 # the suite still runs on macOS every day (and on demand). There is no
-# continue-on-error: a real macOS failure fails this workflow visibly.
+# continue-on-error setting: a real macOS failure fails this workflow visibly.
 on:
   schedule:
     - cron: "17 5 * * *"
