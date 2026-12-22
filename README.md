@@ -215,6 +215,8 @@ Prefer coding-capable models — very small models frequently fail structured ou
 
 Each LLM call defaults to a 300 s timeout (`REPROMEND_LLM_TIMEOUT_SECONDS`). On transient provider overload (503), rate limits (429), or internal errors (500), the daemon backs off and retries at 10 s, 30 s, and 90 s (`REPROMEND_LLM_RETRIES`, `REPROMEND_LLM_RETRY_WAIT_SECONDS`), logging each retry on the incident timeline.
 
+The panel shows how many tokens ReproMend used this month (UTC), and warns when the provider refuses a call with a rate limit. Set `REPROMEND_MONTHLY_TOKEN_BUDGET` to also get a warning at 80% and 100% of your own limit; it only warns, cycles keep running. It counts what ReproMend spent, not the quota left in your provider account.
+
 ### 5. Start the daemon and open the panel
 
 With ReproMend's `.venv` active and Docker running:

@@ -779,3 +779,26 @@ def test_mascot_does_not_cover_or_block_the_draft_link(
         expect(panel_page.locator("#detail pre", has_text="Rascunho fictício")).to_be_visible()
     finally:
         api_gate.clear_override()
+
+
+def test_token_usage_tile_and_warning(panel_page: Page, panel_url: str, api_gate: _ApiGate) -> None:
+    status = panel_page.request.get(f"{panel_url}/api/status").json()
+    status["token_usage"] = {
+        "total_tokens": 900_000,
+        "calls": 12,
+        "budget": 1_000_000,
+        "percent": 90,
+        "level": "warn",
+        "rate_limited_at": None,
+    }
+    api_gate.override_json("/api/status", status)
+    try:
+        panel_page.goto(f"{panel_url}/ui")
+        expect(panel_page.locator("#status")).to_contain_text("Tokens no mês")
+        expect(panel_page.locator("#status")).to_contain_text("900.000")
+        expect(panel_page.locator("#token-warning")).to_contain_text("90% do limite mensal")
+        status["token_usage"] = {**status["token_usage"], "percent": 10, "level": "ok"}
+        api_gate.override_json("/api/status", status)
+        expect(panel_page.locator("#token-warning")).to_be_hidden()
+    finally:
+        api_gate.clear_override()

@@ -53,6 +53,12 @@ Acima da lista de incidentes há uma busca (erro, arquivo ou agente) e os campos
 
 O filtro roda no navegador, sobre os incidentes já carregados na lista: ele só esconde linhas, não apaga nem altera incidente nenhum no daemon.
 
+## Consumo de tokens
+
+Em **Situação do sistema**, o quadro **Tokens no mês** mostra quantos tokens o ReproMend gastou no mês corrente (UTC). Sem limite definido, mostra também o número de chamadas; com `REPROMEND_MONTHLY_TOKEN_BUDGET`, a porcentagem do limite, e o **Início** ganha um aviso a partir de 80% e outro ao passar de 100%. Se o provedor recusar uma chamada por limite de uso (429), o aviso aparece por 24 horas, com ou sem limite definido. Os números vêm no campo `token_usage` de `GET /api/status`.
+
+É só um aviso: nenhum ciclo é bloqueado. A conta soma o `usage` devolvido nas respostas ao ReproMend; não consulta a cota que resta na sua conta do provedor, e o modo manual não conta.
+
 ## Rotas que essas telas usam
 
 | Recurso | Rota |

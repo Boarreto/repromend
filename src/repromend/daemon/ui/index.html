@@ -816,7 +816,8 @@
       background: color-mix(in srgb, var(--warn) 10%, var(--panel));
     }
 
-    #ignored-scope {
+    #ignored-scope,
+    #token-warning {
       overflow-wrap: anywhere;
     }
 
@@ -4325,6 +4326,7 @@
         </div>
       </div>
       <div id="ignored-scope" class="banner" role="status" hidden></div>
+      <div id="token-warning" class="banner" role="status" hidden></div>
       <section id="dash" aria-label="Resultados dos incidentes"></section>
       <h2 class="section-title">Situação do sistema</h2>
       <section id="status" aria-label="Situação do daemon" aria-live="polite"></section>
@@ -5707,6 +5709,33 @@
       } catch (_) { return []; }
     }
 
+    const fmtTokens = (n) => n.toLocaleString("pt-BR");
+
+    function tokenTile(t) {
+      const kind = t.level === "over" ? "bad" : t.level === "warn" || t.rate_limited_at ? "warn" : "ok";
+      const detail = t.budget
+        ? `${t.percent}% de ${fmtTokens(t.budget)}`
+        : `${t.calls} chamada(s), sem limite`;
+      return tile(kind, "Tokens no mês", fmtTokens(t.total_tokens), detail);
+    }
+
+    function renderTokenWarning(now, t) {
+      const box = document.getElementById("token-warning");
+      const parts = [];
+      if (t && t.level !== "ok") {
+        parts.push(t.level === "over"
+          ? `O limite mensal de tokens foi ultrapassado: ${fmtTokens(t.total_tokens)} de ${fmtTokens(t.budget)}.`
+          : `O consumo de tokens está em ${t.percent}% do limite mensal.`);
+        parts.push("Os ciclos continuam rodando: este é só um aviso.");
+      }
+      if (t?.rate_limited_at) {
+        parts.push(`O provedor do modelo recusou uma chamada por limite de uso ${ago(now - t.rate_limited_at)}.`);
+      }
+      box.hidden = !parts.length;
+      const text = parts.join(" ");
+      if (box.textContent !== text) box.textContent = text;
+    }
+
     function renderStatus(st) {
       renderProblems([st.state_problem, st.repo_problem]);
       const ignored = st.ignored_scope;
@@ -5718,6 +5747,8 @@
           `Arquivos recentes fora de escopo: ${ignored.files.join(", ")}`;
         if (warning.textContent !== text) warning.textContent = text;
       }
+      const tokens = st.token_usage;
+      renderTokenWarning(st.now, tokens);
       const c = st.connections;
       const jobs = st.jobs;
       const busy = jobs.running > 0;
@@ -5742,10 +5773,12 @@
           st.last_event_at ? `último ${ago(st.now - st.last_event_at)}` : "nenhum ainda",
           `${st.events_24h} nas últimas 24 h · ${st.incidents.total} incidente(s)`,
           () => showView("connections", "sdk")),
+        ...(tokens ? [tokenTile(tokens)] : []),
       ];
       const statusSig = JSON.stringify([
         uptime(st.now - st.started_at), jobs, st.docker, c,
         st.last_event_at ? ago(st.now - st.last_event_at) : null, st.events_24h, st.incidents.total,
+        tokens,
       ]);
       const box = document.getElementById("status");
       box.setAttribute("aria-busy", "false");

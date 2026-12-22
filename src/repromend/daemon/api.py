@@ -52,6 +52,7 @@ from repromend.daemon.settings import SettingsStore
 from repromend.daemon.simulator import simulate_incident
 from repromend.daemon.state_dir import protect_state_dir, state_problem
 from repromend.daemon.storage import EventStore, is_safe_event_id, parse_date_bound
+from repromend.daemon.token_usage import TokenUsageStore
 from repromend.daemon.triage import external_fingerprint, triage_event
 from repromend.daemon.vcs.github_pr import GitHubPRCreator, PRResult
 from repromend.daemon.vcs.pr_commenter import post_report
@@ -1017,6 +1018,7 @@ def api_status() -> dict[str, Any]:
         "incidents": {"total": len(incidents), "by_status": by_status},
         "active_incidents": _active_incidents(incidents),
         "ignored_scope": event_store.ignored_scope(),
+        "token_usage": TokenUsageStore(STATE_DIR).summary(),
         "last_event_at": last_event,
         "events_24h": events_24h,
         "connections": _connections_summary(),
