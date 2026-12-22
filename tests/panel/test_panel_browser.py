@@ -729,8 +729,7 @@ def test_mascot_does_not_cover_or_block_the_draft_link(
         # Rolando o detalhe até o fim, o rascunho termina acima da faixa do robô:
         # nada do fim da tela fica preso embaixo dele.
         panel_page.evaluate(
-            "() => { const d = document.getElementById('detail');"
-            " d.scrollTop = d.scrollHeight; }"
+            "() => { const d = document.getElementById('detail'); d.scrollTop = d.scrollHeight; }"
         )
         draft_box = draft.bounding_box()
         mascot_box = mascot.bounding_box()
