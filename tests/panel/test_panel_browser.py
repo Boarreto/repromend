@@ -473,10 +473,61 @@ def test_guardian_memory_crud_and_patch_button(
     expect(card).to_contain_text("Validar divisor antes da divisão.")
 
     card.locator(".memory-del").first.click()
+    panel_page.get_by_role("dialog", name="Remover invariante?").get_by_role(
+        "button", name="Remover"
+    ).click()
     expect(card).not_to_contain_text("Validar divisor antes da divisão.")
 
     panel_page.goto(f"{panel_url}/ui#incidents/inc-fix-01")
     expect(panel_page.get_by_role("button", name="Baixar .patch")).to_be_visible()
+
+
+def test_guardian_memory_removal_requires_confirmation(
+    panel_page: Page,
+    panel_url: str,
+) -> None:
+    """Cancelar e Escape mantêm a memória. Só a confirmação envia DELETE."""
+    panel_page.goto(f"{panel_url}/ui")
+    card = panel_page.locator('#guardians .guardian-item[data-agent="estoque-guardian"]')
+    deletes: list[str] = []
+    panel_page.on(
+        "request",
+        lambda req: deletes.append(req.url) if req.method == "DELETE" else None,
+    )
+    note = "Confirmar antes de remover a memória."
+    card.locator("form.memory-form input").fill(note)
+    card.locator("form.memory-form button").click()
+
+    remove = card.get_by_role(
+        "button", name="Remover invariante 1 de estoque-guardian"
+    )
+    remove.focus()
+    panel_page.keyboard.press("Enter")
+    dialog = panel_page.get_by_role("dialog", name="Remover invariante?")
+    expect(dialog).to_be_visible()
+    expect(dialog).to_contain_text(note)
+    cancel = dialog.get_by_role("button", name="Cancelar")
+    expect(cancel).to_be_focused()
+
+    panel_page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+    expect(remove).to_be_focused()
+    expect(card).to_contain_text(note)
+
+    remove.click()
+    dialog.get_by_role("button", name="Cancelar").click()
+    expect(dialog).to_be_hidden()
+    expect(remove).to_be_focused()
+    expect(card).to_contain_text(note)
+
+    assert not deletes
+    remove.press("Enter")
+    expect(cancel).to_be_focused()
+    panel_page.keyboard.press("Tab")
+    expect(dialog.get_by_role("button", name="Remover")).to_be_focused()
+    panel_page.keyboard.press("Enter")
+    expect(card).not_to_contain_text(note)
+    assert deletes == [f"{panel_url}/api/agents/estoque-guardian/memory/0"]
 
 
 def test_custom_calendar_and_scroll_preservation_across_refresh(
