@@ -1620,6 +1620,42 @@
       cursor: default;
     }
 
+    .confirm-dialog {
+      max-width: min(420px, calc(100vw - 32px));
+      max-height: calc(100dvh - 32px);
+      color: var(--ink);
+      background: var(--panel);
+      border: 1px solid var(--rm-border-active);
+      border-radius: var(--rm-radius-md);
+      box-shadow: var(--rm-shadow-card);
+      padding: 20px;
+    }
+
+    .confirm-dialog::backdrop {
+      background: rgba(0, 0, 0, .58);
+    }
+
+    .confirm-dialog h2,
+    .confirm-dialog p {
+      margin: 0;
+    }
+
+    .confirm-dialog p {
+      color: var(--muted);
+      margin-top: 8px;
+      overflow-wrap: anywhere;
+    }
+
+    .confirm-dialog .actions .secondary {
+      color: var(--ink);
+    }
+
+    .confirm-dialog .confirm-remove {
+      color: var(--panel);
+      background: var(--bad);
+      border-color: var(--bad);
+    }
+
     .result {
       font-size: 13px;
       margin-top: 8px;
@@ -6354,6 +6390,45 @@
         body);
     }
 
+    function confirmMemoryRemoval(agent, index, note, trigger) {
+      const dialog = el("dialog", {
+        class: "confirm-dialog",
+        "aria-labelledby": "memory-remove-title",
+        "aria-describedby": "memory-remove-description",
+      },
+        el("h2", { id: "memory-remove-title" }, "Remover invariante?"),
+        el("p", { id: "memory-remove-description" },
+          `“${note}” será removido da memória de ${agent.name}.`),
+        el("form", { method: "dialog", class: "actions" },
+          el("button", { value: "cancel", class: "secondary", autofocus: true }, "Cancelar"),
+          el("button", { value: "remove", class: "confirm-remove" }, "Remover")),
+      );
+      dialog.addEventListener("close", async () => {
+        dialog.remove();
+        if (dialog.returnValue !== "remove") return;
+        // A atualização periódica pode ter trocado a lista enquanto o diálogo estava aberto.
+        if (!trigger.isConnected) {
+          toast("A lista mudou. Confira o invariante e tente novamente.", true);
+          return;
+        }
+        trigger.disabled = true;
+        try {
+          await getJson(
+            `/api/agents/${encodeURIComponent(agent.name)}/memory/${index}`,
+            "DELETE",
+          );
+          toast("Invariante removido.");
+          await loadGuardians(true);
+        } catch (err) {
+          toast(`Erro ao remover: ${err.message}`, true);
+          trigger.disabled = false;
+          trigger.focus();
+        }
+      });
+      document.body.append(dialog);
+      dialog.showModal();
+    }
+
     function renderGuardians(agents, reports, cooldowns = []) {
       lastGuardiansData = { agents, reports, cooldowns };
       const box = document.getElementById("guardians");
@@ -6421,18 +6496,7 @@
                   type: "button", class: "memory-del",
                   title: "Remover invariante",
                   "aria-label": `Remover invariante ${idx + 1} de ${a.name}`,
-                  onclick: async () => {
-                    try {
-                      await getJson(
-                        `/api/agents/${encodeURIComponent(a.name)}/memory/${idx}`,
-                        "DELETE",
-                      );
-                      toast("Invariante removido.");
-                      await loadGuardians(true);
-                    } catch (err) {
-                      toast(`Erro ao remover: ${err.message}`, true);
-                    }
-                  },
+                  onclick: (ev) => confirmMemoryRemoval(a, idx, note, ev.currentTarget),
                 }, "×"))))
               : el("div", { class: "info" }, "Sem invariantes salvos ainda."),
             form,
