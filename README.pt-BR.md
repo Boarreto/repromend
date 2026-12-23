@@ -128,6 +128,7 @@ Cada agente aceita `guidance`: regras do projeto que vão para o prompt do teste
 
 ```powershell
 repromend validate-config    # confere o agent-scope.yaml da pasta atual (outro arquivo: --path)
+repromend validate-config --json  # um objeto JSON para o CI: nomes dos agentes ou os erros; sai com 2 se falhar
 ```
 
 O daemon relê o `agent-scope.yaml` a cada evento, então mudar o arquivo não exige reiniciar nada.

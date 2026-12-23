@@ -136,9 +136,7 @@ def _load_scope_config_or_exit(path: Path, *, as_json: bool = False) -> ScopeFil
     except FileNotFoundError:
         errors = [f"Arquivo de configuração não encontrado: {path}"]
     except OSError as exc:
-        errors = [
-            f"Não foi possível ler o arquivo de configuração {path}: {exc.strerror or exc}"
-        ]
+        errors = [f"Não foi possível ler o arquivo de configuração {path}: {exc.strerror or exc}"]
     except UnicodeDecodeError:
         errors = [
             f"O arquivo de configuração não está em UTF-8: {path}. "
@@ -157,7 +155,7 @@ def _load_scope_config_or_exit(path: Path, *, as_json: bool = False) -> ScopeFil
             errors.append(f"{field}: {message}")
     if as_json:
         payload = {"ok": False, "path": str(path), "errors": errors}
-        typer.echo(json.dumps(payload, ensure_ascii=False))
+        typer.echo(json.dumps(payload))
     else:
         if header is not None:
             typer.echo(header, err=True)
@@ -177,8 +175,10 @@ def validate_config(
     target = path or Path("agent-scope.yaml")
     cfg = _load_scope_config_or_exit(target, as_json=as_json)
     if as_json:
-        payload = {"ok": True, "path": str(target), "agents": len(cfg.agents), "errors": []}
-        typer.echo(json.dumps(payload, ensure_ascii=False))
+        names = [agent.name for agent in cfg.agents]
+        payload = {"ok": True, "path": str(target), "agents": names, "errors": []}
+        # Só ASCII: no Windows, a saída redirecionada não sai em UTF-8.
+        typer.echo(json.dumps(payload))
     else:
         typer.echo(f"Configuração válida: {len(cfg.agents)} agente(s) configurado(s).")
 
