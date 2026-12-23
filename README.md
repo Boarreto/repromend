@@ -160,6 +160,7 @@ Each agent also accepts `guidance`: up to 30 project-specific rules (up to 400 c
 
 ```powershell
 repromend validate-config    # validates agent-scope.yaml in the current directory (or pass --path)
+repromend validate-config --json  # one JSON object for CI: agent names, or the errors; exit code 2 on failure
 ```
 
 The daemon reloads `agent-scope.yaml` on every event, so editing it requires no restart.
