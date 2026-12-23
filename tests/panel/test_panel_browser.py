@@ -736,6 +736,28 @@ def test_calendar_stays_open_after_clicking_a_day(panel_page: Page, panel_url: s
     expect(cal).to_be_hidden()
 
 
+def test_calendar_closes_when_leaving_incidents(panel_page: Page, panel_url: str) -> None:
+    panel_page.goto(f"{panel_url}/ui")
+    expect(panel_page.locator("#home")).to_be_visible()
+    cal = panel_page.locator("#cal-popover")
+
+    def pick_a_day() -> None:
+        panel_page.locator("#tab-incidents").click()
+        panel_page.locator('[data-cal-for="filter-from"]').click()
+        cal.locator(".cal-day:not(.out)").first.click()
+        expect(cal).to_be_visible()
+
+    pick_a_day()
+    panel_page.go_back()
+    expect(panel_page.locator("#home")).to_be_visible()
+    expect(cal).to_be_hidden()
+
+    # Pelo teclado não há clique fora para fechar.
+    pick_a_day()
+    panel_page.locator("#tab-home").press("Enter")
+    expect(cal).to_be_hidden()
+
+
 def test_mascot_does_not_cover_or_block_the_draft_link(
     panel_page: Page, panel_url: str, api_gate: _ApiGate
 ) -> None:

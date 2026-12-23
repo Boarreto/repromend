@@ -6719,6 +6719,8 @@
 
     function renderView() {
       const name = view;
+      // O calendário é da lista de incidentes: não acompanha a troca de tela ("Voltar" incluso).
+      if (name !== "incidents" && !document.getElementById("cal-popover").hidden) closeCalendar(false);
       for (const key of Object.keys(VIEWS)) {
         document.getElementById(key).classList.toggle("hide", key !== name);
         document.getElementById(`tab-${key}`).setAttribute("aria-selected", String(key === name));
