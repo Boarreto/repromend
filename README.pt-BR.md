@@ -109,7 +109,7 @@ repromend init       # cria agent-scope.yaml na pasta atual (não sobrescreve um
 ```
 
 Se o seu projeto não usa banco de dados, rode `repromend init --template minimal` no lugar de `repromend init`.
-O arquivo sai sem `sandbox.postgres` e `sandbox.setup_commands`. O modelo padrão (`--template postgres`) inclui Postgres e uma migração do Alembic.
+O arquivo sai sem `sandbox.postgres` e `sandbox.setup_commands`. O modelo padrão (`--template postgres`) inclui Postgres com um banco de teste chamado `app_test` e uma migração do Alembic. Ambos os modelos usam inicialmente a tag de imagem `app-sandbox:test`.
 
 Ajuste o arquivo gerado para o seu projeto:
 
@@ -145,7 +145,7 @@ WORKDIR /workspace
 ```
 
 ```powershell
-docker build -f Dockerfile.sandbox -t seu-app-sandbox:dev .
+docker build -f Dockerfile.sandbox -t app-sandbox:test .
 ```
 
 Ponha o nome da imagem em `sandbox.base_image` e monte de novo quando as dependências mudarem.
