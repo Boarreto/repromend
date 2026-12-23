@@ -49,7 +49,7 @@ Baixar não aplica nada: não muda o seu repositório, não faz commit e não ab
 
 ## Busca e filtro de datas
 
-Acima da lista de incidentes há uma busca (erro, arquivo ou agente) e os campos **De** e **Até**, no formato `dd/mm/aaaa` ou pelo calendário ao lado de cada campo. Os dois dias entram inteiros, no horário do seu navegador, e o filtro combina com a busca e com os chips de situação; **Limpar** desfaz busca e datas de uma vez.
+Acima da lista de incidentes há uma busca (erro, arquivo ou agente) e os campos **De** e **Até**, no formato `dd/mm/aaaa` ou pelo calendário ao lado de cada campo. O calendário continua aberto depois de escolher um dia; Esc, um clique fora ou o botão dele fecham, e **Hoje** e **Limpar** fecham ao aplicar. Os dois dias entram inteiros, no horário do seu navegador, e o filtro combina com a busca e com os chips de situação; **Limpar** desfaz busca e datas de uma vez.
 
 O filtro roda no navegador, sobre os incidentes já carregados na lista: ele só esconde linhas, não apaga nem altera incidente nenhum no daemon.
 

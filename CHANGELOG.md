@@ -28,6 +28,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 - GitHub Issue Forms (`.github/ISSUE_TEMPLATE/`), PR template, and redesigned Kintsugi Lab README visuals.
 
 ### Fixed
+- The panel's date picker no longer closes when you click a day; Escape, a click outside or its button close it.
 - Fixed Web Panel scroll resetting every 2 seconds by skipping unchanged poll DOM rebuilds and preserving `#detail`, `#list`, and `<pre>` scroll positions.
 
 ## [0.3.1] — Pre-release

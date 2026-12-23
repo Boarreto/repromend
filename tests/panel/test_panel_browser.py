@@ -687,6 +687,8 @@ def test_calendar_keyboard(panel_page: Page, panel_url: str) -> None:
         expect(panel_page.locator(".cal-day:focus")).to_have_attribute("data-ymd", expected)
     panel_page.keyboard.press("Enter")
     expect(field).to_have_value("29/01/2024")
+    expect(panel_page.locator(".cal-day:focus")).to_have_attribute("data-ymd", "2024-01-29")
+    panel_page.keyboard.press("Escape")
     expect(field).to_be_focused()
     field.press("ArrowDown")
     expect(panel_page.locator(".cal-day:focus")).to_have_attribute("data-ymd", "2024-01-29")
@@ -708,6 +710,52 @@ def test_calendar_repeat_month_navigation(panel_page: Page, panel_url: str) -> N
         "data-ymd", "2024-01-01"
     )
     expect(field).to_have_value("15/03/2024")
+
+
+def test_calendar_stays_open_after_clicking_a_day(panel_page: Page, panel_url: str) -> None:
+    panel_page.goto(f"{panel_url}/ui#incidents")
+    field = panel_page.locator("#filter-from")
+    field.fill("15/03/2024")
+    field.press("Tab")
+    toggle = panel_page.locator('[data-cal-for="filter-from"]')
+    toggle.click()
+    cal = panel_page.locator("#cal-popover")
+
+    cal.locator('.cal-day[data-ymd="2024-03-20"]').click()
+    expect(cal).to_be_visible()
+    expect(field).to_have_value("20/03/2024")
+    expect(cal.locator(".cal-day.selected")).to_have_attribute("data-ymd", "2024-03-20")
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+
+    # Um dia do mês vizinho leva o calendário para o mês dele, ainda aberto.
+    cal.locator('.cal-day.out[data-ymd="2024-04-02"]').click()
+    expect(field).to_have_value("02/04/2024")
+    expect(cal.locator(".cal-title")).to_contain_text("abril")
+
+    panel_page.locator("#filter-q").click()
+    expect(cal).to_be_hidden()
+
+
+def test_calendar_closes_when_leaving_incidents(panel_page: Page, panel_url: str) -> None:
+    panel_page.goto(f"{panel_url}/ui")
+    expect(panel_page.locator("#home")).to_be_visible()
+    cal = panel_page.locator("#cal-popover")
+
+    def pick_a_day() -> None:
+        panel_page.locator("#tab-incidents").click()
+        panel_page.locator('[data-cal-for="filter-from"]').click()
+        cal.locator(".cal-day:not(.out)").first.click()
+        expect(cal).to_be_visible()
+
+    pick_a_day()
+    panel_page.go_back()
+    expect(panel_page.locator("#home")).to_be_visible()
+    expect(cal).to_be_hidden()
+
+    # Pelo teclado não há clique fora para fechar.
+    pick_a_day()
+    panel_page.locator("#tab-home").press("Enter")
+    expect(cal).to_be_hidden()
 
 
 def test_mascot_does_not_cover_or_block_the_draft_link(
