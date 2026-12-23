@@ -66,7 +66,7 @@ _POSTGRES_SETUP = """\
   postgres:  # Banco temporário para os testes.
     image: "postgres:16-alpine"  # Imagem do servidor.
     tmpfs: true  # Guarda os dados em memória.
-    db: "erp_test"  # Nome do banco de teste.
+    db: "app_test"  # Nome do banco de teste.
     user: "test"  # Usuário local da sandbox.
     password: "test"  # Senha de teste, sem credenciais reais.
   setup_commands:  # Comandos que preparam o banco antes dos testes.
@@ -77,7 +77,7 @@ _SCOPE_TEMPLATE = """\
 version: 1  # Versão do formato deste arquivo.
 
 sandbox:  # Ambiente isolado em que os testes rodam.
-  base_image: "erp-sandbox:test"  # Imagem com as dependências do projeto.
+  base_image: "app-sandbox:test"  # Imagem com as dependências do projeto.
   network_access: false  # Bloqueia o acesso à rede externa.
 {postgres}
 agents:  # Um agente por módulo.
