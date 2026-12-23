@@ -1,24 +1,26 @@
-# Contribuindo com o ReproMend
+# Contributing to ReproMend
 
-Obrigado pelo interesse em evoluir o **ReproMend**. Este projeto nasce com foco em código limpo, contratos tipados e isolamento rigoroso entre agente e aplicação alvo.
+<p align="center"><strong>English</strong> · <a href="CONTRIBUTING.pt-BR.md">Português (Brasil)</a></p>
 
-## Setup local
+Thank you for your interest in improving **ReproMend**. This project is built around clean code, typed contracts, and strict isolation between the agent and the target application.
+
+## Local setup
 
 ```bash
 git clone https://github.com/Boarreto/repromend.git
 cd repromend
 python -m venv .venv
-source .venv/bin/activate  # ou .\.venv\Scripts\Activate.ps1 no Windows
+source .venv/bin/activate  # or .\.venv\Scripts\Activate.ps1 on Windows
 pip install -e ".[sdk,daemon,dev]"
 ruff check .
 mypy src
 pytest -q --cov=repromend
-node scripts/check_panel.mjs   # só se mexeu no painel
+node scripts/check_panel.mjs   # only if you changed the panel
 ```
 
-A suíte do `pytest` não precisa de Docker, navegador nem de modelo; para ver o ciclo inteiro, siga a [demo](examples/demo/README.md). Opcional: `pip install pre-commit && pre-commit install` roda o lint antes de cada commit.
+The `pytest` suite does not need Docker, a browser, or a model; to see the full cycle, follow the [demo](examples/demo/README.md). Optional: `pip install pre-commit && pre-commit install` runs lint before each commit.
 
-Se mexeu no painel (`/ui`), rode também os testes de navegador (eles ficam fora da coleta padrão do `pytest -q`):
+If you changed the panel (`/ui`), also run the browser tests (they are outside the default `pytest -q` collection):
 
 ```bash
 pip install -e ".[sdk,daemon,dev,panel]"
@@ -26,28 +28,28 @@ playwright install chromium
 pytest -q tests/panel
 ```
 
-## O que roda no seu PR
+## What runs on your PR
 
-Todo PR, inclusive de fork, passa pelos mesmos checks. Eles rodam sem acesso a segredos e com permissão só de leitura.
+Every PR, including from a fork, goes through the same checks. They run without access to secrets and with read-only permissions.
 
-| Check | O que confere |
+| Check | What it verifies |
 | :--- | :--- |
-| **Lint, tipos e painel** | `ruff check`, `mypy src` e a sintaxe do JavaScript do painel |
-| **Testes** | `pytest` no Ubuntu (Python 3.11 a 3.14) e no Windows (Python 3.12), com cobertura mínima de 80%. O macOS (Python 3.12) roda num workflow diário, fora dos checks do PR |
-| **Painel** | `pytest -q tests/panel` no Chromium via Playwright (layout, rotas, filtros, paginação e temas) |
-| **Pacote** | o wheel monta, passa no `twine check` e instala num ambiente vazio |
-| **Demo** | os testes da demo e o `repromend smoke` na sandbox Docker |
-| **Segurança** | CodeQL, `pip-audit` e revisão das dependências novas (vulnerabilidade alta ou licença GPL/AGPL barram o PR) |
+| **Lint, types, and panel** | `ruff check`, `mypy src`, and the panel's JavaScript syntax |
+| **Tests** | `pytest` on Ubuntu (Python 3.11 to 3.14) and Windows (Python 3.12), with at least 80% coverage. macOS (Python 3.12) runs in a daily workflow, outside the PR checks |
+| **Panel** | `pytest -q tests/panel` in Chromium via Playwright (layout, routes, filters, pagination, and themes) |
+| **Package** | the wheel builds, passes `twine check`, and installs in an empty environment |
+| **Demo** | the demo tests and `repromend smoke` in the Docker sandbox |
+| **Security** | CodeQL, `pip-audit`, and review of new dependencies (a high-severity vulnerability or a GPL/AGPL license blocks the PR) |
 
-O merge só acontece com o check **CI ok** verde e a revisão do mantenedor. Na primeira contribuição, o GitHub pede aprovação do mantenedor antes de rodar os workflows; é normal o PR ficar parado alguns minutos esperando isso.
+Merging only happens with the **CI ok** check green and the maintainer's review. On your first contribution, GitHub asks for the maintainer's approval before running the workflows; it is normal for the PR to sit for a few minutes waiting for that.
 
-## Diretrizes de arquitetura para PRs
+## Architecture guidelines for PRs
 
-1. **Desacoplamento obrigatório:** Nunca adicione lógica específica de um projeto/ERP no núcleo do pacote. Toda customização deve acontecer via `agent-scope.yaml` ou adaptadores plugáveis.
-2. **Segurança antes de conveniência:** Patches do agente nunca podem bypassar `_validate_guardrails`, nunca devem ter `auto_merge=True` por padrão e a sandbox deve manter rede isolada (`internal=True`) por padrão.
-3. **Contratos explícitos:** Toda entrada/saída de LLM, evento ou configuração deve ser modelada com Pydantic v2.
-4. **Higiene de commit:** Rode os comandos do setup acima antes de abrir o Pull Request; um PR com teste novo para o que mudou é revisado mais rápido. Use mensagens no padrão Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`).
+1. **Mandatory decoupling:** Never add project/ERP-specific logic to the core package. All customization must happen through `agent-scope.yaml` or pluggable adapters.
+2. **Security before convenience:** Agent patches must never bypass `_validate_guardrails`, must never have `auto_merge=True` by default, and the sandbox must keep its network isolated (`internal=True`) by default.
+3. **Explicit contracts:** Every LLM input/output, event, or configuration must be modeled with Pydantic v2.
+4. **Commit hygiene:** Run the setup commands above before opening the Pull Request; a PR with a new test for what changed gets reviewed faster. Use Conventional Commits messages (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`).
 
-## Onde contribuir
+## Where to contribute
 
-Consulte o [Roadmap Master](docs/ROADMAP.md) e os roadmaps individuais em `docs/roadmaps/` para escolher entregas abertas das próximas fases.
+See the [Master Roadmap](docs/ROADMAP.md) and the individual roadmaps in `docs/roadmaps/` to choose open deliverables from the next phases.
