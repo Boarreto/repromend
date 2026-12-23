@@ -184,6 +184,8 @@ Modelos pequenos costumam errar o formato das respostas estruturadas; prefira um
 
 Cada chamada ao modelo tem um limite de 300 s (`REPROMEND_LLM_TIMEOUT_SECONDS`). Se o provedor responder que está sobrecarregado (503), com limite por minuto (429) ou com falha interna (500), o daemon espera e tenta de novo: 10 s, 30 s e 90 s (`REPROMEND_LLM_RETRIES`, `REPROMEND_LLM_RETRY_WAIT_SECONDS`). Cada nova tentativa aparece na linha do tempo do incidente.
 
+O painel mostra quantos tokens o ReproMend usou no mês (UTC) e avisa quando o provedor recusa uma chamada por limite de uso. Defina `REPROMEND_MONTHLY_TOKEN_BUDGET` para receber aviso também em 80% e 100% do seu limite; é só aviso, os ciclos continuam. A conta é do que o ReproMend gastou, não da cota que resta no provedor.
+
 ### 5. Suba o daemon e abra o painel
 
 Num terminal com o `.venv` do ReproMend ativo e o Docker rodando:

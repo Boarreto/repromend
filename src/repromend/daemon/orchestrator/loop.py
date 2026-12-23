@@ -29,6 +29,7 @@ from repromend.daemon.scope.ast_mapper import (
     memory_file_for,
     normalize_repo_path,
 )
+from repromend.daemon.token_usage import TokenUsageStore
 from repromend.schemas.config import MAX_GUIDANCE_CHARS, AgentScopeConfig, SandboxConfig
 from repromend.schemas.events import ErrorEvent, ExternalDiagnosis, SandboxResult
 from repromend.sdk.sanitizer import find_leak_patterns
@@ -221,6 +222,7 @@ class HealingOrchestrator:
         self._progress = progress
         self._known_secrets = tuple(s for s in known_secrets if s)
         self._nonce = new_nonce()
+        self.token_usage = TokenUsageStore(state_dir)
 
     def _report(self, step: str, **data: Any) -> None:
         if self._progress is not None:
@@ -471,6 +473,8 @@ class HealingOrchestrator:
                 )
                 break
             except TRANSIENT_LLM_ERRORS as exc:
+                if isinstance(exc, litellm.RateLimitError):
+                    self.token_usage.record_rate_limit()
                 if attempt >= self.llm_retries:
                     raise
                 wait = min(self.llm_retry_wait_seconds * 3**attempt, MAX_RETRY_WAIT_SECONDS)
@@ -483,6 +487,13 @@ class HealingOrchestrator:
                     reason=type(exc).__name__,
                 )
                 self._sleep(wait)
+        # Os tokens foram gastos mesmo que a resposta não passe no schema: conta antes.
+        usage = getattr(response, "usage", None)
+        if usage is not None:
+            self.token_usage.record(
+                getattr(usage, "prompt_tokens", 0) or 0,
+                getattr(usage, "completion_tokens", 0) or 0,
+            )
         raw_content = response.choices[0].message.content
         return schema.model_validate_json(raw_content)
 
