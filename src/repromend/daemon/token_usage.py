@@ -32,7 +32,7 @@ _LOCK = threading.Lock()
 def monthly_budget() -> int | None:
     """Limite mensal de tokens, se houver um número inteiro positivo na variável."""
     raw = os.environ.get(BUDGET_ENV, "").strip().replace("_", "")
-    return int(raw) if raw.isdigit() and int(raw) > 0 else None
+    return int(raw) if raw.isdecimal() and int(raw) > 0 else None
 
 
 def _current_month() -> str:

@@ -54,7 +54,7 @@ def test_level_follows_the_budget(
     assert (summary["percent"], summary["level"]) == (used, level)
 
 
-@pytest.mark.parametrize("raw", ["", "abc", "0", "-5", "1.5"])
+@pytest.mark.parametrize("raw", ["", "abc", "0", "-5", "1.5", "\u00b2"])
 def test_invalid_budget_means_no_limit(monkeypatch: pytest.MonkeyPatch, raw: str) -> None:
     monkeypatch.setenv(BUDGET_ENV, raw)
     assert token_usage.monthly_budget() is None
