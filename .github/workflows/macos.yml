@@ -1,0 +1,31 @@
+name: macOS tests
+
+# macOS coverage lives here, off the required push/PR matrix in ci.yml:
+# a macOS runner shortage must not turn `main` red or block merges, but
+# the suite still runs on macOS every day (and on demand). There is no
+# continue-on-error setting: a real macOS failure fails this workflow visibly.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: test (macos-latest, 3.12)
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[sdk,daemon,dev]"
+      - run: python -m pytest -q
