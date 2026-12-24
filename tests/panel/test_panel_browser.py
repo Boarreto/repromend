@@ -556,6 +556,34 @@ def test_guardian_memory_removal_requires_confirmation(
     assert deletes == [f"{panel_url}/api/agents/estoque-guardian/memory/0"]
 
 
+def test_guardian_memory_removal_keeps_keyboard_focus(
+    panel_page: Page,
+    panel_url: str,
+) -> None:
+    """Remover invariante foca a próxima remoção; sem notas, foca o campo de adicionar."""
+    panel_page.goto(f"{panel_url}/ui")
+    card = panel_page.locator('#guardians .guardian-item[data-agent="estoque-guardian"]')
+    expect(card).to_be_visible()
+    for note in ("Primeira invariante.", "Segunda invariante."):
+        card.locator("form.memory-form input").fill(note)
+        card.locator("form.memory-form button").click()
+        expect(card).to_contain_text(note)
+
+    first = card.get_by_role("button", name="Remover invariante 1 de estoque-guardian")
+    first.focus()
+    panel_page.keyboard.press("Enter")
+    dialog = panel_page.get_by_role("dialog", name="Remover invariante?")
+    dialog.get_by_role("button", name="Remover").click()
+    expect(card).not_to_contain_text("Primeira invariante.")
+    remaining = card.get_by_role("button", name="Remover invariante 1 de estoque-guardian")
+    expect(remaining).to_be_focused()
+
+    panel_page.keyboard.press("Enter")
+    dialog.get_by_role("button", name="Remover").click()
+    expect(card).not_to_contain_text("Segunda invariante.")
+    expect(card.locator("form.memory-form input")).to_be_focused()
+
+
 def test_custom_calendar_and_scroll_preservation_across_refresh(
     panel_page: Page,
     panel_url: str,

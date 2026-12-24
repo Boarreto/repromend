@@ -6484,6 +6484,18 @@
           );
           toast("Invariante removido.");
           await loadGuardians(true);
+          // O card foi reconstruído e o botão focado sumiu: devolve o foco
+          // para a remoção da nota que ocupou o lugar (ou da anterior, se
+          // era a última), ou para o campo de adicionar se não sobrou nota.
+          // Se o card antigo continua na tela, não rouba o foco de ninguém.
+          if (!trigger.isConnected) {
+            const card = [...document.querySelectorAll("#guardians .guardian-item")]
+              .find((item) => item.dataset.agent === agent.name);
+            const buttons = card ? card.querySelectorAll(".memory-del") : [];
+            const target = buttons[Math.min(index, buttons.length - 1)]
+              || card?.querySelector(".memory-form input");
+            target?.focus();
+          }
         } catch (err) {
           toast(`Erro ao remover: ${err.message}`, true);
           trigger.disabled = false;
