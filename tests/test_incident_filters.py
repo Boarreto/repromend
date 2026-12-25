@@ -166,6 +166,15 @@ def test_api_incidents_filters_and_validation(client: TestClient) -> None:
     assert inverted.status_code == 422
 
 
+def test_api_incidents_paginates_after_filtering(client: TestClient) -> None:
+    url = "/api/incidents?limit=1&q=error&until=2026-12-10"
+    first = client.get(url).json()["incidents"]
+    second = client.get(f"{url}&offset=1").json()["incidents"]
+    assert [i["event_id"] for i in first + second] == ["evt-mid", "evt-old"]
+    assert client.get(f"{url}&offset=2").json()["incidents"] == []
+    assert client.get(f"{url}&offset=-1").status_code == 422
+
+
 def test_api_agents_and_proactive_endpoints(client: TestClient) -> None:
     agents = client.get("/api/agents").json()["agents"]
     assert len(agents) == 1

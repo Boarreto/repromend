@@ -51,7 +51,7 @@ Baixar não aplica nada: não muda o seu repositório, não faz commit e não ab
 
 Acima da lista de incidentes há uma busca (erro, arquivo ou agente) e os campos **De** e **Até**, no formato `dd/mm/aaaa` ou pelo calendário ao lado de cada campo. O calendário continua aberto depois de escolher um dia; Esc, um clique fora ou o botão dele fecham, e **Hoje** e **Limpar** fecham ao aplicar. Os dois dias entram inteiros, no horário do seu navegador, e o filtro combina com a busca e com os chips de situação; **Limpar** desfaz busca e datas de uma vez.
 
-O filtro roda no navegador, sobre os incidentes já carregados na lista: ele só esconde linhas, não apaga nem altera incidente nenhum no daemon.
+O painel mostra até 200 incidentes por vez. **Carregar mais** acrescenta a próxima página à lista. A busca e as datas são aplicadas pelo daemon antes da paginação, então você pode encontrar um incidente antigo sem carregar as páginas anteriores. Os chips de situação filtram os itens já carregados.
 
 ## Consumo de tokens
 
@@ -69,9 +69,9 @@ Em **Situação do sistema**, o quadro **Tokens no mês** mostra quantos tokens 
 | Cooldown: liberar um ou todos | `DELETE /api/cooldowns` (com `?fingerprint=...` para um só) |
 | Resposta manual do LLM | `POST /api/incidents/<id>/manual-response` |
 | Baixar o .patch | `GET /api/incidents/<id>/patch` |
-| Lista de incidentes (busca e datas filtram no navegador) | `GET /api/incidents?limit=200` |
+| Lista de incidentes | `GET /api/incidents?limit=200&offset=0` |
 
-Para uso direto da API, `GET /api/incidents` também aceita `since` e `until` (data `YYYY-MM-DD` ou ISO-8601), além de `q`, `agent` e `status`.
+Para uso direto da API, `GET /api/incidents` também aceita `since` e `until` (data `YYYY-MM-DD` ou ISO-8601), além de `q`, `agent` e `status`. O parâmetro `offset` pula esse número de resultados após os filtros e começa em zero.
 
 ## O que se configura nele
 

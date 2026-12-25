@@ -5,11 +5,18 @@
 
 from __future__ import annotations
 
+import os
 import re
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Protocol
 
+import pytest
 from playwright.sync_api import ConsoleMessage, Page, Route, expect
+
+from repromend.daemon import api
+from repromend.daemon.storage import EventStore
+from repromend.schemas.events import ErrorEvent
 
 
 class _ApiGate(Protocol):
@@ -271,6 +278,64 @@ def test_api_offline_shows_daemon_message_without_leftover_skeletons(
     panel_page.goto(f"{panel_url}/ui#incidents")
     expect(panel_page.locator("#list")).to_contain_text("Sem resposta do daemon.")
     expect(panel_page.locator("#incidents .skel")).to_have_count(0)
+
+
+def test_load_more_and_filter_older_incidents(
+    panel_page: Page, panel_url: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = EventStore(tmp_path / "state")
+    for i in range(501):
+        path = store.save_event(
+            ErrorEvent(
+                event_id=f"evt-{i}",
+                fingerprint=f"fp-{i}",
+                timestamp=datetime(2026, 1, 1 if i == 0 else 3, 12, tzinfo=UTC),
+                exception_type="OldError" if i == 0 else "NewError",
+                exception_message="falha",
+                culprit_file="app.py",
+                culprit_function="run",
+                frames=[],
+            )
+        )
+        os.utime(path, (1700000000 + i, 1700000000 + i))
+    monkeypatch.setattr(api, "event_store", store)
+    panel_page.goto(f"{panel_url}/ui")
+    panel_page.locator("#tab-incidents").click()
+    items = panel_page.locator("#list .item")
+    more = panel_page.get_by_role("button", name="Carregar mais")
+    expect(items).to_have_count(200)
+    expect(more).to_be_visible()
+    more.click()
+    expect(items).to_have_count(400)
+    more.click()
+    expect(items).to_have_count(501)
+    panel_page.evaluate("() => refresh()")
+    expect(items).to_have_count(501)
+    expect(items.last).to_have_attribute("data-event-id", "evt-0")
+    expect(more).to_have_count(0)
+
+    panel_page.locator("#filter-q").fill("OldError")
+    expect(items).to_have_count(1)
+    expect(items.first).to_contain_text("OldError")
+    panel_page.locator("#filter-q").clear()
+    expect(items).to_have_count(200)
+    panel_page.locator("#filter-to").fill("2026-01-02")
+    expect(items).to_have_count(1)
+    expect(items.first).to_contain_text("OldError")
+    panel_page.locator("#filter-from").fill("2026-01-03")
+    expect(items).to_have_count(0)
+    expect(panel_page.locator("#list")).to_contain_text("Nenhum incidente com este filtro.")
+
+
+def test_search_keeps_the_selected_incident_when_it_still_matches(
+    panel_page: Page, panel_url: str
+) -> None:
+    panel_page.goto(f"{panel_url}/ui#incidents/inc-fix-01")
+    selected = panel_page.locator("#list .item.selected")
+    expect(selected).to_have_attribute("data-event-id", "inc-fix-01")
+    panel_page.locator("#filter-q").fill("ZeroDivisionError")
+    expect(panel_page.locator("#list .item")).to_have_count(2)
+    expect(selected).to_have_attribute("data-event-id", "inc-fix-01")
 
 
 def test_filters_and_activity_pagination_work(
