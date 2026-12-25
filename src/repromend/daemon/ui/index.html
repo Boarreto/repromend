@@ -4325,7 +4325,10 @@
           <button type="button" data-days="30">30 dias</button>
         </div>
       </div>
-      <div id="ignored-scope" class="banner" role="status" hidden></div>
+      <div id="ignored-scope" class="banner" role="status" hidden>
+        <span id="ignored-scope-text"></span>
+        <button id="clear-ignored-scope" class="copy" type="button">Limpar aviso</button>
+      </div>
       <div id="token-warning" class="banner" role="status" hidden></div>
       <section id="dash" aria-label="Resultados dos incidentes"></section>
       <h2 class="section-title">Situação do sistema</h2>
@@ -5736,6 +5739,19 @@
       if (box.textContent !== text) box.textContent = text;
     }
 
+    document.getElementById("clear-ignored-scope").addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        await getJson("/api/ignored-scope", "DELETE");
+        await loadStatus();
+      } catch (err) {
+        toast(`Erro ao limpar aviso: ${err.message}`, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
     function renderStatus(st) {
       renderProblems([st.state_problem, st.repo_problem]);
       const ignored = st.ignored_scope;
@@ -5743,9 +5759,10 @@
       warning.hidden = !ignored?.total;
       if (ignored?.total) {
         const count = ignored.total === 1 ? "1 evento ignorado" : `${ignored.total} eventos ignorados`;
-        const text = `${count} desde o início do daemon. Confira os owner_paths dos agentes. ` +
-          `Arquivos recentes fora de escopo: ${ignored.files.join(", ")}`;
-        if (warning.textContent !== text) warning.textContent = text;
+        const text = `${count} fora de escopo. Confira os owner_paths dos agentes. ` +
+          `Arquivos recentes: ${ignored.files.join(", ")}`;
+        const label = document.getElementById("ignored-scope-text");
+        if (label.textContent !== text) label.textContent = text;
       }
       const tokens = st.token_usage;
       renderTokenWarning(st.now, tokens);

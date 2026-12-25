@@ -34,6 +34,12 @@ def test_ignored_scope_shows_recent_files_as_text(
         expect(warning).to_contain_text("owner_paths")
         expect(warning).to_contain_text("shared/<b>report</b>.py")
         expect(warning).to_contain_text("other.py")
+        api_gate.clear_override()
+        with panel_page.expect_response("**/api/ignored-scope") as cleared:
+            warning.get_by_role("button", name="Limpar aviso").click()
+        assert cleared.value.request.method == "DELETE"
+        assert cleared.value.ok
+        expect(warning).to_be_hidden()
     finally:
         api_gate.clear_override()
 
