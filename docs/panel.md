@@ -2,6 +2,8 @@
 
 O painel é a página `/ui` do daemon: incidentes com a linha do tempo do ciclo RED/GREEN e a aba Conexões, onde se configuram o modelo, o GitHub e os alertas.
 
+O aviso de eventos fora dos `owner_paths` sobrevive à reinicialização do daemon. O arquivo `ignored_scope.json` na pasta de estado guarda apenas o total e os cinco nomes de arquivo distintos mais recentes, já sanitizados. Depois de ajustar o escopo, use **Limpar aviso** para zerar o contador e remover esses nomes sem apagar incidentes.
+
 No incidente corrigido, **Ver diff** mostra só as linhas que a correção muda em cada arquivo, numeradas e comparadas com o commit em que o erro aconteceu. O arquivo inteiro continua em Resultado.
 
 ## Como abrir
@@ -65,6 +67,7 @@ Em **Situação do sistema**, o quadro **Tokens no mês** mostra quantos tokens 
 | :--- | :--- |
 | Simulador de escopo e triagem | `POST /api/simulate` |
 | Verificações de segurança | `GET /api/security` |
+| Limpar aviso de eventos fora de escopo | `DELETE /api/ignored-scope` |
 | Cooldown: listar | `GET /api/cooldowns?limit=50` |
 | Cooldown: liberar um ou todos | `DELETE /api/cooldowns` (com `?fingerprint=...` para um só) |
 | Resposta manual do LLM | `POST /api/incidents/<id>/manual-response` |

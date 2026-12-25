@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, ValidationError
 
 from repromend.schemas.events import ErrorEvent
 
@@ -66,6 +66,11 @@ def _inside(directory: Path, name: str) -> Path:
     return Path(full)
 
 
+class _IgnoredScope(BaseModel):
+    total: int = Field(default=0, ge=0)
+    files: list[str] = Field(default_factory=list, max_length=5)
+
+
 class EventStore:
     """Persiste eventos recebidos e resultados de healing para auditoria e `repromend replay`."""
 
@@ -82,21 +87,30 @@ class EventStore:
         self.outcomes_dir.mkdir(parents=True, exist_ok=True)
         self.progress_dir.mkdir(parents=True, exist_ok=True)
         self._ignored_lock = threading.Lock()
-        self._ignored_total = 0
-        self._ignored_files: list[str] = []
+        self._ignored_path = self.state_dir / "ignored_scope.json"
+        try:
+            self._ignored = _IgnoredScope.model_validate_json(self._ignored_path.read_bytes())
+        except (OSError, ValidationError):
+            self._ignored = _IgnoredScope()
 
     def record_ignored_scope(self, filename: str) -> None:
-        """Conta desde o início do daemon, sem criar incidentes nem guardar o evento."""
+        """Guarda só o total e os cinco nomes distintos mais recentes, já sanitizados."""
         with self._ignored_lock:
-            self._ignored_total += 1
-            if filename in self._ignored_files:
-                self._ignored_files.remove(filename)
-            self._ignored_files.insert(0, filename)
-            del self._ignored_files[5:]
+            files = [filename, *(f for f in self._ignored.files if f != filename)]
+            updated = _IgnoredScope(total=self._ignored.total + 1, files=files[:5])
+            tmp = self._ignored_path.with_suffix(".tmp")
+            tmp.write_text(updated.model_dump_json(), encoding="utf-8")
+            os.replace(tmp, self._ignored_path)
+            self._ignored = updated
+
+    def clear_ignored_scope(self) -> None:
+        with self._ignored_lock:
+            self._ignored_path.unlink(missing_ok=True)
+            self._ignored = _IgnoredScope()
 
     def ignored_scope(self) -> dict[str, Any]:
         with self._ignored_lock:
-            return {"total": self._ignored_total, "files": self._ignored_files.copy()}
+            return self._ignored.model_dump()
 
     def _path(self, directory: Path, event_id: str, suffix: str = "") -> Path:
         """Arquivo de um incidente. Todo `event_id` vira caminho só por aqui."""
