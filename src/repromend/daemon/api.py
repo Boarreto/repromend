@@ -14,10 +14,10 @@ import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 import litellm
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from pydantic import BaseModel
@@ -573,6 +573,7 @@ def api_incidents(
     q: str | None = None,
     agent: str | None = None,
     status: str | None = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ) -> dict[str, list[dict[str, Any]]]:
     try:
         since_dt = parse_date_bound(since, end_of_day=False) if since else None
@@ -590,6 +591,7 @@ def api_incidents(
     return {
         "incidents": event_store.list_incidents(
             limit=bounded,
+            offset=offset,
             since=since_dt,
             until=until_dt,
             query=q,

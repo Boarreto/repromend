@@ -217,6 +217,7 @@ class EventStore:
         self,
         limit: int = 50,
         *,
+        offset: int = 0,
         since: datetime | None = None,
         until: datetime | None = None,
         query: str | None = None,
@@ -225,11 +226,13 @@ class EventStore:
     ) -> list[dict[str, Any]]:
         """Incidentes recebidos, do mais novo ao mais antigo, com filtros opcionais.
 
-        Os filtros rodam antes do corte de `limit` (docs/LICOES.md): incidentes recentes fora
+        Os filtros rodam antes de `offset` e `limit` (docs/LICOES.md): incidentes recentes fora
         do filtro não escondem ocorrências anteriores que casam com a busca.
         """
         files = sorted(
-            self.events_dir.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True
+            self.events_dir.glob("*.json"),
+            key=lambda p: (p.stat().st_mtime_ns, p.name),
+            reverse=True,
         )
         needle = query.strip().lower() if query and query.strip() else None
         wanted_agent = agent.strip() if agent and agent.strip() else None
@@ -273,6 +276,9 @@ class EventStore:
                 ).lower()
                 if needle not in haystack:
                     continue
+            if offset > 0:
+                offset -= 1
+                continue
             incidents.append(
                 {
                     "event_id": event_id,
