@@ -312,6 +312,8 @@ O `alert-test` lê só as variáveis de ambiente; o que foi salvo no painel se t
 ### Outros comandos
 
 ```powershell
+repromend incidents             # lista os 20 incidentes locais mais recentes, mesmo com o daemon parado
+repromend incidents --status error --limit 5  # mostra os cinco erros mais recentes
 repromend replay <event_id>     # reexecuta um incidente salvo, ou passe o caminho do .json em <pasta de estado>\events\
 repromend audit-pr --base main --head HEAD   # audita proativamente as mudanças de um PR por módulo antes do merge
 ```
