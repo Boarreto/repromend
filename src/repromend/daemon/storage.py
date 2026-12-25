@@ -69,7 +69,7 @@ def _inside(directory: Path, name: str) -> Path:
 class EventStore:
     """Persiste eventos recebidos e resultados de healing para auditoria e `repromend replay`."""
 
-    def __init__(self, state_dir: str | Path = ".repromend") -> None:
+    def __init__(self, state_dir: str | Path = ".repromend", *, create_dirs: bool = True) -> None:
         self.state_dir = Path(state_dir)
         self.events_dir = self.state_dir / "events"
         self.outcomes_dir = self.state_dir / "outcomes"
@@ -78,9 +78,10 @@ class EventStore:
         self.drafts_dir = self.state_dir / "pr_drafts"
         self.memory_dir = self.state_dir / "memory"
         self.proactive_dir = self.state_dir / "proactive"
-        self.events_dir.mkdir(parents=True, exist_ok=True)
-        self.outcomes_dir.mkdir(parents=True, exist_ok=True)
-        self.progress_dir.mkdir(parents=True, exist_ok=True)
+        if create_dirs:
+            self.events_dir.mkdir(parents=True, exist_ok=True)
+            self.outcomes_dir.mkdir(parents=True, exist_ok=True)
+            self.progress_dir.mkdir(parents=True, exist_ok=True)
         self._ignored_lock = threading.Lock()
         self._ignored_total = 0
         self._ignored_files: list[str] = []

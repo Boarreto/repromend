@@ -10,8 +10,9 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from typer.testing import CliRunner
 
-from repromend.daemon import api
+from repromend.daemon import api, cli
 from repromend.daemon.orchestrator.loop import HealingOutcome
 from repromend.daemon.storage import EventStore, parse_date_bound
 from repromend.schemas.events import ErrorEvent
@@ -63,6 +64,63 @@ def _seed(store: EventStore) -> None:
             store.save_outcome(eid, agent, HealingOutcome(status="fixed", iterations_used=1))
         else:
             store.append_progress(eid, "error", {"message": "erro"})
+
+
+def test_cli_incidents_filters_before_limit(tmp_path: Path) -> None:
+    _seed(EventStore(tmp_path))
+    runner = CliRunner()
+    args = ["incidents", "--state-dir", str(tmp_path), "--limit", "1"]
+
+    newest = runner.invoke(cli.app, args)
+    assert newest.exit_code == 0, newest.output
+    assert len(newest.output.splitlines()) == 2
+    assert "2026-12-15" in newest.output
+    assert "fixed" in newest.output
+
+    filtered = runner.invoke(cli.app, [*args, "--status", "error"])
+    assert filtered.exit_code == 0, filtered.output
+    assert len(filtered.output.splitlines()) == 2
+    assert "2026-12-10" in filtered.output
+    assert "error" in filtered.output
+    assert "estoque" in filtered.output
+    assert "app/modules/estoque/service.py" in filtered.output
+    assert "saldo negativo" not in filtered.output
+
+
+def test_cli_incidents_only_prints_safe_fields(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("REPROMEND_STATE_DIR", str(tmp_path))
+    store = EventStore(tmp_path)
+    secret = "sk-ant-" + "x" * 24
+    store.save_event(
+        _event(
+            "evt",
+            timestamp=datetime(2026, 12, 1, tzinfo=UTC),
+            exception_message="private payload",
+            culprit_file=f"app/{secret}/file.py",
+        )
+    )
+    store.append_progress("evt", "received", {"agent": "worker\nextra", "body": "private data"})
+
+    result = CliRunner().invoke(cli.app, ["incidents"])
+    assert result.exit_code == 0, result.output
+    assert "file.py" in result.output
+    assert "worker" in result.output
+    assert len(result.output.splitlines()) == 2
+    assert secret not in result.output
+    assert "private" not in result.output
+
+
+def test_cli_incidents_empty_state_is_read_only(tmp_path: Path) -> None:
+    state = tmp_path / "missing"
+    args = ["incidents", "--state-dir", str(state)]
+    runner = CliRunner()
+    result = runner.invoke(cli.app, args)
+    assert result.exit_code == 0, result.output
+    assert "Nenhum incidente" in result.output
+    assert not state.exists()
+    assert runner.invoke(cli.app, [*args, "--limit", "0"]).exit_code == 2
 
 
 def test_parse_date_bound_handles_date_and_iso() -> None:

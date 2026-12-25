@@ -323,6 +323,8 @@ repromend alert-test
 ### Other commands
 
 ```powershell
+repromend incidents             # list the 20 latest local incidents, even with the daemon stopped
+repromend incidents --status error --limit 5  # show the five most recent errors
 repromend replay <event_id>     # re-runs a saved incident locally in your terminal (pass --open-pr to open a real PR)
 repromend audit-pr --base main --head HEAD   # proactively audits PR changes per module before merge
 ```

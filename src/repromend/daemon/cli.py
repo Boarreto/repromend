@@ -279,6 +279,35 @@ def smoke(
         raise typer.Exit(code=1)
 
 
+def _incident_field(value: object) -> str:
+    if not isinstance(value, str) or not value.strip():
+        return "-"
+    return "".join(char if char.isprintable() else " " for char in redact_message(value))
+
+
+@app.command()
+def incidents(
+    status: Annotated[str | None, typer.Option(help="Filtrar por status do incidente")] = None,
+    limit: Annotated[int, typer.Option(min=1, help="Número máximo de incidentes")] = 20,
+    repo_path: Annotated[
+        Path | None, typer.Option("--repo", "--repo-path", help="Pasta da aplicação")
+    ] = None,
+    state_dir: Annotated[Path | None, typer.Option(help="Diretório de estado local")] = None,
+) -> None:
+    """Lista os incidentes locais mais recentes sem precisar do daemon."""
+    workspace = resolve_workspace(repo_path, state_dir)
+    store = EventStore(workspace.state_dir, create_dirs=False)
+    rows = store.list_incidents(limit=limit, status=status)
+    if not rows:
+        typer.echo("Nenhum incidente encontrado.")
+        return
+
+    typer.echo("Data\tStatus\tAgente\tArquivo")
+    fields = ("timestamp", "status", "agent", "culprit_file")
+    for row in rows:
+        typer.echo("\t".join(_incident_field(row.get(key)) for key in fields))
+
+
 @app.command()
 def replay(
     event_file: Annotated[str, typer.Argument(help="Caminho do JSON do evento ou event_id salvo")],
