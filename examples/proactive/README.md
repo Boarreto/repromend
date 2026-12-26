@@ -1,10 +1,12 @@
-# Modo proativo em Pull Requests (GitHub Actions)
+# Proactive mode on pull requests (GitHub Actions)
 
-Para rodar o ReproMend a cada Pull Request:
+<p align="center"><a href="README.md"><strong>English</strong></a> · <a href="README.pt-BR.md">Português (Brasil)</a></p>
 
-1. Ative `proactive.enabled: true` nos agentes desejados do `agent-scope.yaml`.
-2. Cadastre o segredo `LLM_API_KEY` nas configurações do repositório.
-3. Crie `.github/workflows/repromend.yml`:
+To run ReproMend on every pull request:
+
+1. Set `proactive.enabled: true` on the agents you want in `agent-scope.yaml`.
+2. Add the `LLM_API_KEY` secret to the repository settings.
+3. Create `.github/workflows/repromend.yml`:
 
 ```yaml
 name: ReproMend Proativo
@@ -20,11 +22,11 @@ jobs:
       llm_api_key: ${{ secrets.LLM_API_KEY }}
 ```
 
-Fixe a mesma versão nos dois lugares (`@v0.3.1` e `repromend-ref`), com uma tag ou o SHA de um commit. O workflow recusa `main`, porque a sua CI rodaria, com a chave do modelo e permissão de comentar, o que estivesse na main naquele dia.
+Pin the same version in both places (`@v0.3.1` and `repromend-ref`), with a tag or a commit SHA. The workflow refuses `main`, because your CI would run — with the model key and permission to comment — whatever happened to be on main that day.
 
-Cada push no PR roda a auditoria de novo. O comentário de cada agente é atualizado no lugar, sem empilhar um novo a cada vez. Quando o bug some, o comentário passa a dizer que está limpo.
+Every push to the PR runs the audit again. Each agent's comment is updated in place, instead of stacking a new one each time. When the bug is gone, the comment says it is clean.
 
-## Limites
+## Limits
 
-- **PR vindo de fork:** o GitHub não repassa segredos para workflows disparados por `pull_request` de fork. Sem a chave, a auditoria é pulada com um aviso no check, que fica verde.
-- **Imagem da sandbox:** a imagem de `sandbox.base_image` precisa estar num registro público, porque o Docker a baixa sozinho. Se ela é montada a partir de um Dockerfile do seu repositório, acrescente antes um passo `docker build` com a mesma tag.
+- **PR from a fork:** GitHub does not pass secrets to workflows triggered by `pull_request` from a fork. Without the key, the audit is skipped with a warning on the check, which stays green.
+- **Sandbox image:** the `sandbox.base_image` image must be in a public registry, because Docker pulls it on its own. If it is built from a Dockerfile in your repository, add a `docker build` step with the same tag before it.
