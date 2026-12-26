@@ -254,6 +254,22 @@ uvicorn app.main:app --port 8000
 
 O middleware também aceita esses valores como argumentos (`daemon_url`, `token`, `commit_sha`, `enabled`, `environment`).
 
+Em scripts, consumidores de fila e tarefas agendadas, chame o SDK no tratamento da exceção.
+Inicie o processo na raiz do repositório com as mesmas variáveis de ambiente acima.
+O evento vai sem requisição. Sem um loop de eventos ativo, a chamada espera a tentativa
+de envio; com um loop asyncio ativo, o envio ocorre em segundo plano e pode não terminar
+se o loop for encerrado logo em seguida.
+
+```python
+from repromend.sdk import capture_exception
+
+try:
+    processar_proxima_tarefa()
+except Exception as exc:
+    capture_exception(exc)
+    raise
+```
+
 ### 7. O primeiro incidente
 
 Provoque um erro não tratado numa rota cujo código está em `owner_paths` de um agente. A aplicação responde 500 normalmente, e o incidente aparece no painel. O agente monta o contexto do módulo, pede ao modelo um teste que reproduz o erro (RED) e depois a correção, que só passa se lint, reprodução, unit e contrato ficarem verdes (GREEN). No fim sai o PR (passo 8) ou o rascunho dele em `<pasta de estado>\pr_drafts\`, e o invariante aprendido vai para `<pasta de estado>\memory\<agente>.md`.

@@ -275,6 +275,22 @@ uvicorn app.main:app --port 8000
 - `REPROMEND_TOKEN` must match the daemon's token when set.
 - If your app does not start from the repository root, pass `app_root=r"C:\path\to\your-app"` to `ReproMendMiddleware` so stack-trace relative paths match `owner_paths`.
 
+For scripts, queue consumers and scheduled jobs, call the SDK in the exception handler.
+Start the worker from the repository root with the same environment variables as above.
+No request context is attached. With no running event loop, the call waits for the send
+attempt; in a running asyncio loop it schedules a background send, so delivery is best
+effort if the loop exits immediately.
+
+```python
+from repromend.sdk import capture_exception
+
+try:
+    process_next_job()
+except Exception as exc:
+    capture_exception(exc)
+    raise
+```
+
 ### 7. Your first incident
 
 Trigger an unhandled exception in a route covered by an agent's `owner_paths`. Your app returns HTTP 500 as usual while the incident appears live in the panel. The agent builds the module context, prompts the model for a failing reproduction test (RED), then iterates on a fix until lint, reproduction, unit, and contract tests all pass (GREEN). Finally, it opens a GitHub PR (Step 8) or writes a local draft to `<state_dir>\pr_drafts\`, recording the learned invariant in `<state_dir>\memory\<agent>.md`.
