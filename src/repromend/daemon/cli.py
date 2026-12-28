@@ -5,6 +5,7 @@
 import json
 import os
 import subprocess
+import sys
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
@@ -304,8 +305,13 @@ def incidents(
 
     typer.echo("Data\tStatus\tAgente\tArquivo")
     fields = ("timestamp", "status", "agent", "culprit_file")
+    encoding = getattr(sys.stdout, "encoding", None)
     for row in rows:
-        typer.echo("\t".join(_incident_field(row.get(key)) for key in fields))
+        line = "\t".join(_incident_field(row.get(key)) for key in fields)
+        if encoding and not line.isascii():
+            # No Windows, a saída redirecionada pode usar uma página de código limitada.
+            line = line.encode(encoding, errors="replace").decode(encoding)
+        typer.echo(line)
 
 
 @app.command()

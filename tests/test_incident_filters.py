@@ -112,6 +112,31 @@ def test_cli_incidents_only_prints_safe_fields(
     assert "private" not in result.output
 
 
+@pytest.mark.parametrize(
+    ("charset", "expected"),
+    [
+        ("ascii", "app/caf?/??/a.py"),
+        ("cp1252", "app/café/??/a.py"),
+        ("utf-8", "app/café/日本/a.py"),
+    ],
+)
+def test_cli_incidents_respects_output_encoding(
+    tmp_path: Path, charset: str, expected: str
+) -> None:
+    store = EventStore(tmp_path)
+    store.save_event(
+        _event(
+            "evt", timestamp=datetime(2026, 12, 1, tzinfo=UTC), culprit_file="app/café/日本/a.py"
+        )
+    )
+
+    result = CliRunner(charset=charset).invoke(cli.app, ["incidents", "--state-dir", str(tmp_path)])
+    assert result.exit_code == 0, result.exception
+    header, row = result.stdout.splitlines()
+    assert header == "Data\tStatus\tAgente\tArquivo"
+    assert row.split("\t")[-1] == expected
+
+
 def test_cli_incidents_empty_state_is_read_only(tmp_path: Path) -> None:
     state = tmp_path / "missing"
     args = ["incidents", "--state-dir", str(state)]
