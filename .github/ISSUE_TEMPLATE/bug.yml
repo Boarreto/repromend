@@ -34,7 +34,7 @@ body:
     id: versoes
     attributes:
       label: Versions
-      placeholder: "ReproMend 0.3.1, Python 3.12, Windows 11, Docker 27, model gemini/gemini-3.5-flash"
+      placeholder: "ReproMend 0.3.2, Python 3.12, Windows 11, Docker 27, model gemini/gemini-3.5-flash"
     validations:
       required: true
   - type: dropdown

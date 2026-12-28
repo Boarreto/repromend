@@ -451,6 +451,7 @@ class HealingOrchestrator:
         if self._manual_exchange is not None:
             return self._manual_exchange.ask(SYSTEM_PROMPT, prompt, schema)
 
+        self.token_usage.ensure_budget()
         extra: dict[str, str] = {"api_base": self.api_base} if self.api_base else {}
         if self.api_key:
             extra["api_key"] = self.api_key

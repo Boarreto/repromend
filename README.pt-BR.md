@@ -12,7 +12,7 @@ Em vez de expor o repositório inteiro para um agente genérico, você designa *
 
 ---
 
-## Status — v0.3.1, pré-lançamento
+## Status — v0.3.2, pré-lançamento
 
 O ciclo completo já rodou num incidente real do ERP piloto (Python/FastAPI + PostgreSQL): o SDK capturou o erro, o agente do módulo reproduziu o bug num teste que falhava (RED), a correção passou em lint, reprodução, testes unitários e de contrato na sandbox (GREEN) e o rascunho do PR foi gerado. Na [demo](examples/demo/), o mesmo ciclo abriu um PR real no GitHub, com o teste de regressão e a correção.
 
@@ -109,7 +109,7 @@ repromend init       # cria agent-scope.yaml na pasta atual (não sobrescreve um
 ```
 
 Se o seu projeto não usa banco de dados, rode `repromend init --template minimal` no lugar de `repromend init`.
-O arquivo sai sem `sandbox.postgres` e `sandbox.setup_commands`. O modelo padrão (`--template postgres`) inclui Postgres e uma migração do Alembic.
+O arquivo sai sem `sandbox.postgres` e `sandbox.setup_commands`. O modelo padrão (`--template postgres`) inclui Postgres com um banco de teste chamado `app_test` e uma migração do Alembic. Ambos os modelos usam inicialmente a tag de imagem `app-sandbox:test`.
 
 Ajuste o arquivo gerado para o seu projeto:
 
@@ -146,7 +146,7 @@ WORKDIR /workspace
 ```
 
 ```powershell
-docker build -f Dockerfile.sandbox -t seu-app-sandbox:dev .
+docker build -f Dockerfile.sandbox -t app-sandbox:test .
 ```
 
 Ponha o nome da imagem em `sandbox.base_image` e monte de novo quando as dependências mudarem.
@@ -184,7 +184,7 @@ Modelos pequenos costumam errar o formato das respostas estruturadas; prefira um
 
 Cada chamada ao modelo tem um limite de 300 s (`REPROMEND_LLM_TIMEOUT_SECONDS`). Se o provedor responder que está sobrecarregado (503), com limite por minuto (429) ou com falha interna (500), o daemon espera e tenta de novo: 10 s, 30 s e 90 s (`REPROMEND_LLM_RETRIES`, `REPROMEND_LLM_RETRY_WAIT_SECONDS`). Cada nova tentativa aparece na linha do tempo do incidente.
 
-O painel mostra quantos tokens o ReproMend usou no mês (UTC) e avisa quando o provedor recusa uma chamada por limite de uso. Defina `REPROMEND_MONTHLY_TOKEN_BUDGET` para receber aviso também em 80% e 100% do seu limite; é só aviso, os ciclos continuam. A conta é do que o ReproMend gastou, não da cota que resta no provedor.
+O painel mostra quantos tokens o ReproMend usou no mês (UTC) e avisa quando o provedor recusa uma chamada por limite de uso. Defina `REPROMEND_MONTHLY_TOKEN_BUDGET` para receber aviso também em 80% e 100% do seu limite; por padrão é só aviso. Com `REPROMEND_TOKEN_BUDGET_BLOCK=true`, o modelo deixa de ser chamado quando o limite é atingido (a chamada que o cruza ainda acontece). A conta é do que o ReproMend gastou, não da cota que resta no provedor.
 
 ### 5. Suba o daemon e abra o painel
 
@@ -312,6 +312,8 @@ O `alert-test` lê só as variáveis de ambiente; o que foi salvo no painel se t
 ### Outros comandos
 
 ```powershell
+repromend incidents             # lista os 20 incidentes locais mais recentes, mesmo com o daemon parado
+repromend incidents --status error --limit 5  # mostra os cinco erros mais recentes
 repromend replay <event_id>     # reexecuta um incidente salvo, ou passe o caminho do .json em <pasta de estado>\events\
 repromend audit-pr --base main --head HEAD   # audita proativamente as mudanças de um PR por módulo antes do merge
 ```

@@ -5,8 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+## [0.3.2] — Pre-release
+
+### Changed
+- `agent-scope.yaml` with an unknown key is now rejected instead of silently ignored. Run `repromend validate-config` after updating.
+- The `repromend init` templates use project-neutral names (`app-sandbox:test`, `app_test`).
+- Ruff is pinned in the `dev` extra, so CI and local checks format the code the same way.
+
 ### Added
-- Monthly token usage on the panel and in `GET /api/status` (`token_usage`), with warnings for an optional `REPROMEND_MONTHLY_TOKEN_BUDGET` (80% and 100%) and for provider rate limits. Advisory only.
+- `repromend incidents` lists local incidents without the daemon (`--status`, `--limit`).
+- `repromend validate-config --json`, `repromend --version` and `repromend init --template minimal` (for projects without a database).
+- `repromend serve --repo`, which remembers the last application served.
+- The daemon and the panel warn about events outside every agent's `owner_paths`; the warning survives a restart and can be cleared.
+- `CONTRIBUTING.md` in English, with the Portuguese version kept.
+- Monthly token usage on the panel and in `GET /api/status` (`token_usage`), with warnings for an optional `REPROMEND_MONTHLY_TOKEN_BUDGET` (80% and 100%) and for provider rate limits. Advisory by default.
+- Optional `REPROMEND_TOKEN_BUDGET_BLOCK=true` stops calling the model once the monthly token budget is reached.
 - Expanded secret & session hardening: URI credential stripping for PostgreSQL/Redis/AMQP/MongoDB, regex redaction & scanning for API keys/tokens/JWTs/PEM keys, expanded sensitive session headers (`X-Supabase-Key`, `X-Custom-JWT`, `X-Refresh`, `X-CSRF`), global secret scrubbing across healing/PR/CLI error paths, guardrail & PR secret blocking, per-request CSP script nonces (removing `'unsafe-inline'` from `script-src`), Windows NTFS ACL restriction on `settings.json`, and **Bloquear sessão** button in `/ui`.
 - Marker legend panels (`? Marcadores`) and hover tooltips across **Atividade ao vivo**, **Ciclo / Linha do Tempo**, **Calendário**, and **Verificações de segurança** explaining every status dot, pulsing beacon, arrow, and time delta.
 - Read-only Scope & Triage Simulator (`daemon/simulator.py`, `POST /api/simulate`, and Home simulator tool) to test routing, AST context, external triage, and traversal blocking with 0 LLM tokens.
@@ -29,7 +42,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 - GitHub Issue Forms (`.github/ISSUE_TEMPLATE/`), PR template, and redesigned Kintsugi Lab README visuals.
 
 ### Fixed
-- The panel's date picker no longer closes when you click a day; Escape, a click outside or its button close it.
+- The panel's date picker no longer closes when you click a day; Escape, a click outside or its button close it, and it works with the keyboard.
+- The SDK accepts a daemon address without `/events`.
+- The model receives the code of the commit where the incident happened.
+- The daemon log no longer repeats the incident ID taken from the diff request URL.
+- A configuration file that is not UTF-8, and an `init` output that cannot be written or is a folder, report a clear error instead of a traceback.
+- Removing a module invariant asks for confirmation and keeps the keyboard focus.
+- The panel lists every cooldown it counts, no longer shows a normal model wait as stopped, is keyboard accessible in the incident list and uses system fonts, so it works offline.
+- The robot stays in front of the incidents page, and clicks pass through it.
 - Fixed Web Panel scroll resetting every 2 seconds by skipping unchanged poll DOM rebuilds and preserving `#detail`, `#list`, and `<pre>` scroll positions.
 
 ## [0.3.1] — Pre-release

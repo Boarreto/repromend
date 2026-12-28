@@ -57,6 +57,9 @@ def test_init_creates_scope_file(tmp_path: Path) -> None:
     config = load_scope_config(target)
     assert config.agents[0].name == "module-guardian"
     assert config.sandbox.postgres is not None
+    assert config.sandbox.base_image == "app-sandbox:test"
+    assert config.sandbox.postgres.db == "app_test"
+    assert "erp" not in target.read_text(encoding="utf-8").lower()
     assert config.sandbox.setup_commands == ["alembic upgrade head"]
 
 
@@ -69,6 +72,8 @@ def test_init_minimal_omits_database_and_setup(tmp_path: Path) -> None:
     config = load_scope_config(target)
     assert config.agents[0].name == "module-guardian"
     assert config.sandbox.postgres is None
+    assert config.sandbox.base_image == "app-sandbox:test"
+    assert "erp" not in target.read_text(encoding="utf-8").lower()
     assert config.sandbox.setup_commands == []
     assert config.sandbox.model_fields_set.isdisjoint({"postgres", "setup_commands"})
 

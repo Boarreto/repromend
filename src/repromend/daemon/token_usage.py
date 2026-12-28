@@ -6,6 +6,9 @@
 Conta só o que o próprio ReproMend gastou, pelo `usage` que o provedor devolve em
 cada resposta. A cota que resta na conta do provedor não é consultada: quando ele
 recusa por limite (429), o momento fica registrado e o painel avisa.
+
+Por padrão o limite só avisa. Com `REPROMEND_TOKEN_BUDGET_BLOCK=true`, ao atingi-lo o
+ReproMend para de chamar o modelo até o mês virar ou o limite aumentar.
 """
 
 import json
@@ -20,6 +23,7 @@ from typing import Any
 logger = logging.getLogger("repromend.tokens")
 
 BUDGET_ENV = "REPROMEND_MONTHLY_TOKEN_BUDGET"
+BLOCK_ENV = "REPROMEND_TOKEN_BUDGET_BLOCK"
 FILE_NAME = "token_usage.json"
 WARN_PERCENT = 80
 # Recusa por limite mais antiga que isto deixa de ser avisada.
@@ -33,6 +37,15 @@ def monthly_budget() -> int | None:
     """Limite mensal de tokens, se houver um número inteiro positivo na variável."""
     raw = os.environ.get(BUDGET_ENV, "").strip().replace("_", "")
     return int(raw) if raw.isdecimal() and int(raw) > 0 else None
+
+
+def budget_blocks() -> bool:
+    """O limite barra chamadas novas? Só quando pedido; sem limite válido, nunca."""
+    return os.environ.get(BLOCK_ENV, "").strip().lower() == "true" and monthly_budget() is not None
+
+
+class TokenBudgetExceeded(RuntimeError):
+    """O limite do mês acabou e o usuário pediu para não chamar mais o modelo."""
 
 
 def _current_month() -> str:
@@ -101,6 +114,23 @@ class TokenUsageStore:
                 )
                 break
 
+    def ensure_budget(self) -> None:
+        """Barra a próxima chamada quando o limite acabou e o bloqueio está ligado.
+
+        A chamada que cruza o limite ainda acontece: o gasto só é conhecido na resposta.
+        """
+        if not budget_blocks():
+            return
+        budget = monthly_budget()
+        with _LOCK:
+            data = self._read()
+        total = data["prompt_tokens"] + data["completion_tokens"]
+        if budget is not None and total >= budget:
+            raise TokenBudgetExceeded(
+                f"Limite mensal de tokens atingido ({total} de {budget}): o modelo não foi "
+                f"chamado. Aumente {BUDGET_ENV} ou desligue {BLOCK_ENV}."
+            )
+
     def record_rate_limit(self) -> None:
         with _LOCK:
             data = self._read()
@@ -125,5 +155,6 @@ class TokenUsageStore:
             "budget": budget,
             "percent": percent,
             "level": level,
+            "blocking": budget_blocks(),
             "rate_limited_at": limited,
         }

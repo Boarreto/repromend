@@ -5,6 +5,7 @@
 import json
 import os
 import subprocess
+import sys
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
@@ -25,6 +26,7 @@ from repromend.daemon.sandbox.runner import SandboxRunner
 from repromend.daemon.scope.ast_mapper import build_scope_context, match_agent_for_file
 from repromend.daemon.state_dir import protect_state_dir, state_problem
 from repromend.daemon.storage import EventStore, load_event_file
+from repromend.daemon.token_usage import TokenBudgetExceeded
 from repromend.daemon.triage import triage_event
 from repromend.daemon.vcs.github_pr import GitHubPRCreator
 from repromend.daemon.vcs.pr_commenter import CommentResult, post_report
@@ -66,7 +68,7 @@ _POSTGRES_SETUP = """\
   postgres:  # Banco temporário para os testes.
     image: "postgres:16-alpine"  # Imagem do servidor.
     tmpfs: true  # Guarda os dados em memória.
-    db: "erp_test"  # Nome do banco de teste.
+    db: "app_test"  # Nome do banco de teste.
     user: "test"  # Usuário local da sandbox.
     password: "test"  # Senha de teste, sem credenciais reais.
   setup_commands:  # Comandos que preparam o banco antes dos testes.
@@ -77,7 +79,7 @@ _SCOPE_TEMPLATE = """\
 version: 1  # Versão do formato deste arquivo.
 
 sandbox:  # Ambiente isolado em que os testes rodam.
-  base_image: "erp-sandbox:test"  # Imagem com as dependências do projeto.
+  base_image: "app-sandbox:test"  # Imagem com as dependências do projeto.
   network_access: false  # Bloqueia o acesso à rede externa.
 {postgres}
 agents:  # Um agente por módulo.
@@ -279,6 +281,40 @@ def smoke(
         raise typer.Exit(code=1)
 
 
+def _incident_field(value: object) -> str:
+    if not isinstance(value, str) or not value.strip():
+        return "-"
+    return "".join(char if char.isprintable() else " " for char in redact_message(value))
+
+
+@app.command()
+def incidents(
+    status: Annotated[str | None, typer.Option(help="Filtrar por status do incidente")] = None,
+    limit: Annotated[int, typer.Option(min=1, help="Número máximo de incidentes")] = 20,
+    repo_path: Annotated[
+        Path | None, typer.Option("--repo", "--repo-path", help="Pasta da aplicação")
+    ] = None,
+    state_dir: Annotated[Path | None, typer.Option(help="Diretório de estado local")] = None,
+) -> None:
+    """Lista os incidentes locais mais recentes sem precisar do daemon."""
+    workspace = resolve_workspace(repo_path, state_dir)
+    store = EventStore(workspace.state_dir, create_dirs=False)
+    rows = store.list_incidents(limit=limit, status=status)
+    if not rows:
+        typer.echo("Nenhum incidente encontrado.")
+        return
+
+    typer.echo("Data\tStatus\tAgente\tArquivo")
+    fields = ("timestamp", "status", "agent", "culprit_file")
+    encoding = getattr(sys.stdout, "encoding", None)
+    for row in rows:
+        line = "\t".join(_incident_field(row.get(key)) for key in fields)
+        if encoding and not line.isascii():
+            # No Windows, a saída redirecionada pode usar uma página de código limitada.
+            line = line.encode(encoding, errors="replace").decode(encoding)
+        typer.echo(line)
+
+
 @app.command()
 def replay(
     event_file: Annotated[str, typer.Argument(help="Caminho do JSON do evento ou event_id salvo")],
@@ -352,7 +388,11 @@ def replay(
         progress=lambda step, data: store.append_progress(event.event_id, step, data),
     )
 
-    outcome = orchestrator.heal(event=event, sandbox_cfg=config.sandbox, context=context)
+    try:
+        outcome = orchestrator.heal(event=event, sandbox_cfg=config.sandbox, context=context)
+    except TokenBudgetExceeded as exc:
+        typer.echo(f"Erro: {exc}", err=True)
+        raise typer.Exit(code=1) from None
     typer.echo(f"Resultado: status={outcome.status} | iterações={outcome.iterations_used}")
 
     pr_result = None

@@ -1818,22 +1818,12 @@
       filter: brightness(1.5);
     }
 
-    /* Na tela do incidente o robô patrulha sobre a linha do tempo: translúcido
-       e com o clique atravessando, ele não esconde texto nem bloqueia links
-       (ex.: "abrir rascunho"). Nas outras telas segue opaco e clicável. */
-    body:has(main#incidents:not(.hide)) #mascot svg,
-    body:has(main#incidents:not(.hide)) #mascot .bubble {
-      opacity: .25;
-    }
-
+    /* Na tela do incidente o robô passa na frente da linha do tempo, com o clique
+       atravessando para não bloquear links (ex.: "abrir rascunho"). Nas outras
+       telas é clicável. */
     body:has(main#incidents:not(.hide)) #mascot button,
     body:has(main#incidents:not(.hide)) #mascot .bubble {
       pointer-events: none;
-    }
-
-    body:has(main#incidents:not(.hide)) #mascot:focus-within svg,
-    body:has(main#incidents:not(.hide)) #mascot:focus-within .bubble {
-      opacity: 1;
     }
 
     /* Reações e comportamentos raros. */
@@ -4325,7 +4315,10 @@
           <button type="button" data-days="30">30 dias</button>
         </div>
       </div>
-      <div id="ignored-scope" class="banner" role="status" hidden></div>
+      <div id="ignored-scope" class="banner" role="status" hidden>
+        <span id="ignored-scope-text"></span>
+        <button id="clear-ignored-scope" class="copy" type="button">Limpar aviso</button>
+      </div>
       <div id="token-warning" class="banner" role="status" hidden></div>
       <section id="dash" aria-label="Resultados dos incidentes"></section>
       <h2 class="section-title">Situação do sistema</h2>
@@ -5726,7 +5719,10 @@
         parts.push(t.level === "over"
           ? `O limite mensal de tokens foi ultrapassado: ${fmtTokens(t.total_tokens)} de ${fmtTokens(t.budget)}.`
           : `O consumo de tokens está em ${t.percent}% do limite mensal.`);
-        parts.push("Os ciclos continuam rodando: este é só um aviso.");
+        if (!t.blocking) parts.push("Os ciclos continuam rodando: este é só um aviso.");
+        else if (t.level === "over") {
+          parts.push("O modelo não é mais chamado até o mês virar ou o limite aumentar.");
+        } else parts.push("Ao atingir o limite, o modelo deixa de ser chamado.");
       }
       if (t?.rate_limited_at) {
         parts.push(`O provedor do modelo recusou uma chamada por limite de uso ${ago(now - t.rate_limited_at)}.`);
@@ -5736,6 +5732,19 @@
       if (box.textContent !== text) box.textContent = text;
     }
 
+    document.getElementById("clear-ignored-scope").addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        await getJson("/api/ignored-scope", "DELETE");
+        await loadStatus();
+      } catch (err) {
+        toast(`Erro ao limpar aviso: ${err.message}`, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
     function renderStatus(st) {
       renderProblems([st.state_problem, st.repo_problem]);
       const ignored = st.ignored_scope;
@@ -5743,9 +5752,10 @@
       warning.hidden = !ignored?.total;
       if (ignored?.total) {
         const count = ignored.total === 1 ? "1 evento ignorado" : `${ignored.total} eventos ignorados`;
-        const text = `${count} desde o início do daemon. Confira os owner_paths dos agentes. ` +
-          `Arquivos recentes fora de escopo: ${ignored.files.join(", ")}`;
-        if (warning.textContent !== text) warning.textContent = text;
+        const text = `${count} fora de escopo. Confira os owner_paths dos agentes. ` +
+          `Arquivos recentes: ${ignored.files.join(", ")}`;
+        const label = document.getElementById("ignored-scope-text");
+        if (label.textContent !== text) label.textContent = text;
       }
       const tokens = st.token_usage;
       renderTokenWarning(st.now, tokens);
@@ -6484,6 +6494,18 @@
           );
           toast("Invariante removido.");
           await loadGuardians(true);
+          // O card foi reconstruído e o botão focado sumiu: devolve o foco
+          // para a remoção da nota que ocupou o lugar (ou da anterior, se
+          // era a última), ou para o campo de adicionar se não sobrou nota.
+          // Se o card antigo continua na tela, não rouba o foco de ninguém.
+          if (!trigger.isConnected) {
+            const card = [...document.querySelectorAll("#guardians .guardian-item")]
+              .find((item) => item.dataset.agent === agent.name);
+            const buttons = card ? card.querySelectorAll(".memory-del") : [];
+            const target = buttons[Math.min(index, buttons.length - 1)]
+              || card?.querySelector(".memory-form input");
+            target?.focus();
+          }
         } catch (err) {
           toast(`Erro ao remover: ${err.message}`, true);
           trigger.disabled = false;

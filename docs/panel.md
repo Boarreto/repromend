@@ -2,6 +2,8 @@
 
 O painel é a página `/ui` do daemon: incidentes com a linha do tempo do ciclo RED/GREEN e a aba Conexões, onde se configuram o modelo, o GitHub e os alertas.
 
+O aviso de eventos fora dos `owner_paths` sobrevive à reinicialização do daemon. O arquivo `ignored_scope.json` na pasta de estado guarda apenas o total e os cinco nomes de arquivo distintos mais recentes, já sanitizados. Depois de ajustar o escopo, use **Limpar aviso** para zerar o contador e remover esses nomes sem apagar incidentes.
+
 No incidente corrigido, **Ver diff** mostra só as linhas que a correção muda em cada arquivo, numeradas e comparadas com o commit em que o erro aconteceu. O arquivo inteiro continua em Resultado.
 
 ## Como abrir
@@ -57,7 +59,7 @@ O filtro roda no navegador, sobre os incidentes já carregados na lista: ele só
 
 Em **Situação do sistema**, o quadro **Tokens no mês** mostra quantos tokens o ReproMend gastou no mês corrente (UTC). Sem limite definido, mostra também o número de chamadas; com `REPROMEND_MONTHLY_TOKEN_BUDGET`, a porcentagem do limite, e o **Início** ganha um aviso a partir de 80% e outro ao passar de 100%. Se o provedor recusar uma chamada por limite de uso (429), o aviso aparece por 24 horas, com ou sem limite definido. Os números vêm no campo `token_usage` de `GET /api/status`.
 
-É só um aviso: nenhum ciclo é bloqueado. A conta soma o `usage` devolvido nas respostas ao ReproMend; não consulta a cota que resta na sua conta do provedor. O modo manual e o teste de conexão não entram na conta.
+Por padrão é só um aviso: nenhum ciclo é bloqueado. Com `REPROMEND_TOKEN_BUDGET_BLOCK=true`, ao atingir o limite o ReproMend para de chamar o modelo até o mês virar ou o limite aumentar; o incidente termina com o erro na linha do tempo, sem rodar a sandbox. A chamada que cruza o limite ainda acontece, porque o gasto só é conhecido na resposta, então trate-o como um freio e não como um teto exato. A conta soma o `usage` devolvido nas respostas ao ReproMend; não consulta a cota que resta na sua conta do provedor. O modo manual e o teste de conexão não entram na conta.
 
 ## Rotas que essas telas usam
 
@@ -65,6 +67,7 @@ Em **Situação do sistema**, o quadro **Tokens no mês** mostra quantos tokens 
 | :--- | :--- |
 | Simulador de escopo e triagem | `POST /api/simulate` |
 | Verificações de segurança | `GET /api/security` |
+| Limpar aviso de eventos fora de escopo | `DELETE /api/ignored-scope` |
 | Cooldown: listar | `GET /api/cooldowns?limit=50` |
 | Cooldown: liberar um ou todos | `DELETE /api/cooldowns` (com `?fingerprint=...` para um só) |
 | Resposta manual do LLM | `POST /api/incidents/<id>/manual-response` |

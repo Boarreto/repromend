@@ -27,7 +27,7 @@ You choose the model provider and define what each agent can read or change in `
 
 ---
 
-## Status — v0.3.1, pre-release
+## Status — v0.3.2, pre-release
 
 The healing cycle has been exercised on a pilot ERP incident and in the included demo. In the demo, ReproMend captured the exception, generated a regression test, validated the proposed fix in the sandbox, and produced a local pull request draft. API-backed model runs have also completed on a three-module test project.
 
@@ -141,7 +141,7 @@ repromend init       # creates agent-scope.yaml in the current folder (never ove
 ```
 
 If your project has no database, run `repromend init --template minimal` instead.
-It omits `sandbox.postgres` and `sandbox.setup_commands`. The default (`--template postgres`) includes Postgres and an Alembic migration.
+It omits `sandbox.postgres` and `sandbox.setup_commands`. The default (`--template postgres`) includes Postgres with a test database named `app_test` and an Alembic migration. Both templates start with the image tag `app-sandbox:test`.
 
 Tailor the generated file to your project:
 
@@ -178,7 +178,7 @@ WORKDIR /workspace
 ```
 
 ```powershell
-docker build -f Dockerfile.sandbox -t your-app-sandbox:dev .
+docker build -f Dockerfile.sandbox -t app-sandbox:test .
 ```
 
 Set `sandbox.base_image` to that tag and rebuild whenever dependencies change.
@@ -216,7 +216,7 @@ Prefer coding-capable models — very small models frequently fail structured ou
 
 Each LLM call defaults to a 300 s timeout (`REPROMEND_LLM_TIMEOUT_SECONDS`). On transient provider overload (503), rate limits (429), or internal errors (500), the daemon backs off and retries at 10 s, 30 s, and 90 s (`REPROMEND_LLM_RETRIES`, `REPROMEND_LLM_RETRY_WAIT_SECONDS`), logging each retry on the incident timeline.
 
-The panel shows how many tokens ReproMend used this month (UTC), and warns when the provider refuses a call with a rate limit. Set `REPROMEND_MONTHLY_TOKEN_BUDGET` to also get a warning at 80% and 100% of your own limit; it only warns, cycles keep running. It counts what ReproMend spent, not the quota left in your provider account.
+The panel shows how many tokens ReproMend used this month (UTC), and warns when the provider refuses a call with a rate limit. Set `REPROMEND_MONTHLY_TOKEN_BUDGET` to also get a warning at 80% and 100% of your own limit; by default it only warns. Add `REPROMEND_TOKEN_BUDGET_BLOCK=true` to stop calling the model once the limit is reached (the call that crosses it still happens). It counts what ReproMend spent, not the quota left in your provider account.
 
 ### 5. Start the daemon and open the panel
 
@@ -323,6 +323,8 @@ repromend alert-test
 ### Other commands
 
 ```powershell
+repromend incidents             # list the 20 latest local incidents, even with the daemon stopped
+repromend incidents --status error --limit 5  # show the five most recent errors
 repromend replay <event_id>     # re-runs a saved incident locally in your terminal (pass --open-pr to open a real PR)
 repromend audit-pr --base main --head HEAD   # proactively audits PR changes per module before merge
 ```

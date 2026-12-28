@@ -14,7 +14,13 @@ from pydantic import BaseModel
 
 from repromend.daemon import token_usage
 from repromend.daemon.orchestrator.loop import HealingOrchestrator
-from repromend.daemon.token_usage import BUDGET_ENV, TokenUsageStore
+from repromend.daemon.token_usage import (
+    BLOCK_ENV,
+    BUDGET_ENV,
+    TokenBudgetExceeded,
+    TokenUsageStore,
+)
+from repromend.schemas.events import ErrorEvent
 
 
 class _Answer(BaseModel):
@@ -141,3 +147,75 @@ def test_status_reports_the_month(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 
     usage = api.api_status()["token_usage"]
     assert (usage["total_tokens"], usage["percent"], usage["level"]) == (85, 85, "warn")
+
+
+@pytest.mark.parametrize(
+    ("budget", "block", "used", "calls_model"),
+    [
+        ("100", "true", 99, True),
+        ("100", "true", 100, False),
+        ("100", "TRUE", 250, False),
+        ("100", "", 250, True),
+        ("100", "false", 250, True),
+        ("", "true", 250, True),
+    ],
+)
+def test_budget_block_is_opt_in(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    budget: str,
+    block: str,
+    used: int,
+    calls_model: bool,
+) -> None:
+    monkeypatch.setenv(BUDGET_ENV, budget)
+    monkeypatch.setenv(BLOCK_ENV, block)
+    TokenUsageStore(tmp_path).record(used, 0)
+    called: list[int] = []
+
+    def answer(**_: object) -> SimpleNamespace:
+        called.append(1)
+        return _response('{"value": "ok"}', 1, 1)
+
+    monkeypatch.setattr(litellm, "completion", answer)
+    orchestrator = _orchestrator(tmp_path)
+
+    if calls_model:
+        assert orchestrator.ask("pergunta", _Answer).value == "ok"
+    else:
+        with pytest.raises(TokenBudgetExceeded, match=BUDGET_ENV):
+            orchestrator.ask("pergunta", _Answer)
+    assert bool(called) is calls_model
+    blocking = bool(budget) and block.lower() == "true"
+    assert TokenUsageStore(tmp_path).summary()["blocking"] is blocking
+
+
+def test_budget_block_reaches_the_incident_timeline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from repromend.daemon import api
+    from repromend.daemon.storage import EventStore
+
+    monkeypatch.setenv(BUDGET_ENV, "100")
+    monkeypatch.setenv(BLOCK_ENV, "true")
+    TokenUsageStore(tmp_path).record(100, 0)
+    store = EventStore(tmp_path)
+    monkeypatch.setattr(api, "event_store", store)
+    monkeypatch.setattr(api, "notify", lambda *_: None)
+    monkeypatch.setattr(api, "_heal", lambda *_: _orchestrator(tmp_path).ask("pergunta", _Answer))
+
+    api._run_healing_job(
+        ErrorEvent(
+            event_id="evt-budget",
+            fingerprint="fp",
+            exception_type="ZeroDivisionError",
+            exception_message="division by zero",
+            culprit_file="app/service.py",
+            culprit_function="run",
+            frames=[],
+        )
+    )
+
+    last = store.read_progress("evt-budget")[-1]
+    assert last["step"] == "error"
+    assert BUDGET_ENV in str(last) and BLOCK_ENV in str(last)
