@@ -30,7 +30,7 @@ pytest -q tests/panel
 
 ### Atualizando o Ruff
 
-A versão do Ruff é fixa no extra `dev` do `pyproject.toml`, para que a CI e a sua máquina formatem o código do mesmo jeito. Para atualizar, troque a versão fixada, reinstale com `pip install -e ".[sdk,daemon,dev]"`, rode `ruff format .` e `ruff check .` e faça um único commit com a nova versão e os arquivos reformatados.
+A versão do Ruff é fixa no extra `dev` do `pyproject.toml`, para que a CI e a sua máquina formatem o código do mesmo jeito. Para atualizar, troque a versão fixada e a revisão do hook Ruff em `.pre-commit-config.yaml` juntas, reinstale com `pip install -e ".[sdk,daemon,dev]"`, rode `ruff format .` e `ruff check .` e faça um único commit com a nova versão e os arquivos reformatados.
 
 ## O que roda no seu PR
 
