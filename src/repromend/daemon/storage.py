@@ -515,16 +515,29 @@ def _read_text(path: Path) -> str:
     return text if len(text) <= _MAX_FILE_CHARS else text[:_MAX_FILE_CHARS] + "\n[...]"
 
 
+# Statuses inferred from persisted progress, rather than from a healing outcome.
+_RECEIVED_STATUS = "received"
+_DEFAULT_PROGRESS_STATUS = "running"
+_DEFAULT_OUTCOME_STATUS = "done"
+_PROGRESS_STATUS_BY_STEP = {
+    "error": "error",
+    "llm_request": "waiting_llm",
+    "queued": "queued",
+}
+INFERRED_INCIDENT_STATUSES = (
+    _RECEIVED_STATUS,
+    _DEFAULT_PROGRESS_STATUS,
+    _DEFAULT_OUTCOME_STATUS,
+    *_PROGRESS_STATUS_BY_STEP.values(),
+)
+
+
 def _status_of(progress: list[dict[str, Any]], outcome: dict[str, Any] | None) -> str:
     if outcome is not None:
-        return str(outcome.get("outcome", {}).get("status", "done"))
+        return str(outcome.get("outcome", {}).get("status", _DEFAULT_OUTCOME_STATUS))
     if not progress:
-        return "received"
+        return _RECEIVED_STATUS
     last = progress[-1].get("step")
-    if last == "error":
-        return "error"
-    if last == "llm_request":
-        return "waiting_llm"
-    if last == "queued":
-        return "queued"
-    return "running"
+    if isinstance(last, str):
+        return _PROGRESS_STATUS_BY_STEP.get(last, _DEFAULT_PROGRESS_STATUS)
+    return _DEFAULT_PROGRESS_STATUS

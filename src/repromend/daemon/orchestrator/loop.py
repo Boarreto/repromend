@@ -161,10 +161,13 @@ class PatchProposal(BaseModel):
     )
 
 
+HealingStatus = Literal[
+    "fixed", "repro_failed", "max_iterations_exceeded", "guardrail_blocked", "external"
+]
+
+
 class HealingOutcome(BaseModel):
-    status: Literal[
-        "fixed", "repro_failed", "max_iterations_exceeded", "guardrail_blocked", "external"
-    ]
+    status: HealingStatus
     iterations_used: int
     repro_test_path: str | None = None
     patches: dict[str, str] = Field(default_factory=dict)

@@ -8,7 +8,7 @@ import subprocess
 import sys
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, get_args
 
 import typer
 import uvicorn
@@ -18,14 +18,14 @@ from pydantic import ValidationError
 from repromend import __version__
 from repromend.daemon import alerts
 from repromend.daemon.auth import TOKEN_ENV, configured_token, is_loopback_host, token_problem
-from repromend.daemon.orchestrator.loop import HealingOrchestrator
+from repromend.daemon.orchestrator.loop import HealingOrchestrator, HealingStatus
 from repromend.daemon.preflight import repo_problem
 from repromend.daemon.proactive import auditor as proactive_auditor
 from repromend.daemon.proactive.diff import collect_changesets
 from repromend.daemon.sandbox.runner import SandboxRunner
 from repromend.daemon.scope.ast_mapper import build_scope_context, match_agent_for_file
 from repromend.daemon.state_dir import protect_state_dir, state_problem
-from repromend.daemon.storage import EventStore, load_event_file
+from repromend.daemon.storage import INFERRED_INCIDENT_STATUSES, EventStore, load_event_file
 from repromend.daemon.token_usage import TokenBudgetExceeded
 from repromend.daemon.triage import triage_event
 from repromend.daemon.vcs.github_pr import GitHubPRCreator
@@ -287,9 +287,16 @@ def _incident_field(value: object) -> str:
     return "".join(char if char.isprintable() else " " for char in redact_message(value))
 
 
+_INCIDENT_STATUSES = sorted({*get_args(HealingStatus), *INFERRED_INCIDENT_STATUSES})
+_STATUS_CHOICES = ", ".join(_INCIDENT_STATUSES)
+
+
 @app.command()
 def incidents(
-    status: Annotated[str | None, typer.Option(help="Filtrar por status do incidente")] = None,
+    status: Annotated[
+        str | None,
+        typer.Option(help=f"Filtrar por status do incidente. Valores: {_STATUS_CHOICES}"),
+    ] = None,
     limit: Annotated[int, typer.Option(min=1, help="Número máximo de incidentes")] = 20,
     repo_path: Annotated[
         Path | None, typer.Option("--repo", "--repo-path", help="Pasta da aplicação")
@@ -297,6 +304,12 @@ def incidents(
     state_dir: Annotated[Path | None, typer.Option(help="Diretório de estado local")] = None,
 ) -> None:
     """Lista os incidentes locais mais recentes sem precisar do daemon."""
+    if status is not None:
+        status = status.strip()
+        if status not in _INCIDENT_STATUSES:
+            raise typer.BadParameter(
+                f"Status inválido. Valores: {_STATUS_CHOICES}", param_hint="--status"
+            )
     workspace = resolve_workspace(repo_path, state_dir)
     store = EventStore(workspace.state_dir, create_dirs=False)
     rows = store.list_incidents(limit=limit, status=status)

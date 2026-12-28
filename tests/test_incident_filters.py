@@ -87,6 +87,35 @@ def test_cli_incidents_filters_before_limit(tmp_path: Path) -> None:
     assert "saldo negativo" not in filtered.output
 
 
+@pytest.mark.parametrize("invalid", ["erro", "unknown", ""])
+def test_cli_incidents_rejects_unknown_status(tmp_path: Path, invalid: str) -> None:
+    state = tmp_path / "missing"
+    args = ["incidents", "--state-dir", str(state)]
+    runner = CliRunner()
+    result = runner.invoke(cli.app, [*args, "--status", invalid])
+    assert result.exit_code == 2, result.output
+    assert "Nenhum incidente" not in result.output
+    assert not state.exists()
+    help_text = runner.invoke(cli.app, [*args, "--help"]).output
+    for valid in (
+        "received",
+        "queued",
+        "running",
+        "waiting_llm",
+        "error",
+        "done",
+        "fixed",
+        "repro_failed",
+        "max_iterations_exceeded",
+        "guardrail_blocked",
+        "external",
+    ):
+        assert valid in result.output
+        assert valid in help_text
+        accepted = runner.invoke(cli.app, [*args, "--status", valid])
+        assert accepted.exit_code == 0, accepted.output
+
+
 def test_cli_incidents_only_prints_safe_fields(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
