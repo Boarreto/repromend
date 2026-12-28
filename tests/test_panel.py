@@ -129,6 +129,21 @@ def test_ignored_scope_is_visible_without_starting_a_job(
     assert "alice@example.org" not in warning
     assert warning.isprintable()
     assert client.get("/api/incidents").json() == {"incidents": []}
+    assert EventStore(api.event_store.state_dir).ignored_scope() == ignored
+
+
+def test_clear_ignored_scope_requires_panel_and_survives_restart(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state_dir = api.event_store.state_dir
+    api.event_store.record_ignored_scope("shared/report.py")
+    monkeypatch.setattr(api, "event_store", EventStore(state_dir))
+
+    assert client.delete("/api/ignored-scope").status_code == 403
+    assert api.event_store.ignored_scope() == {"total": 1, "files": ["shared/report.py"]}
+    assert client.delete("/api/ignored-scope", headers=PANEL).status_code == 200
+    assert api.event_store.ignored_scope() == {"total": 0, "files": []}
+    assert EventStore(state_dir).ignored_scope() == {"total": 0, "files": []}
 
 
 def test_ignored_scope_bounds_recent_files(

@@ -724,6 +724,13 @@ def api_cooldowns(limit: int = 50) -> dict[str, list[dict[str, Any]]]:
     return {"cooldowns": cooldown_store.list_entries(limit=bounded)}
 
 
+@app.delete("/api/ignored-scope", dependencies=PANEL_ACTION)
+def api_clear_ignored_scope() -> dict[str, bool]:
+    """Limpa o aviso de eventos fora do escopo sem alterar os incidentes."""
+    event_store.clear_ignored_scope()
+    return {"cleared": True}
+
+
 @app.delete("/api/cooldowns", dependencies=PANEL_ACTION)
 def api_clear_cooldowns(fingerprint: str | None = None) -> dict[str, Any]:
     """Limpa um cooldown específico ou todos, permitindo retestar o erro imediatamente."""
