@@ -14,15 +14,15 @@ on: [pull_request]
 permissions: { contents: read, pull-requests: write }
 jobs:
   proactive:
-    uses: Boarreto/repromend/.github/workflows/repromend-proactive.yml@v0.3.1
+    uses: Boarreto/repromend/.github/workflows/repromend-proactive.yml@v0.3.2
     with:
-      repromend-ref: v0.3.1
+      repromend-ref: v0.3.2
       model: gemini/gemini-3.5-flash
     secrets:
       llm_api_key: ${{ secrets.LLM_API_KEY }}
 ```
 
-Fixe a mesma versão nos dois lugares (`@v0.3.1` e `repromend-ref`), com uma tag ou o SHA de um commit. O workflow recusa `main`, porque a sua CI rodaria, com a chave do modelo e permissão de comentar, o que estivesse na main naquele dia.
+Fixe a mesma versão nos dois lugares (`@v0.3.2` e `repromend-ref`), com uma tag ou o SHA de um commit. O workflow recusa `main`, porque a sua CI rodaria, com a chave do modelo e permissão de comentar, o que estivesse na main naquele dia.
 
 Cada push no PR roda a auditoria de novo. O comentário de cada agente é atualizado no lugar, sem empilhar um novo a cada vez. Quando o bug some, o comentário passa a dizer que está limpo.
 
