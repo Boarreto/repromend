@@ -27,7 +27,7 @@ O que existe hoje:
 - **Contexto por módulo:** cada agente declara `owner_paths` e `read_only_context` no `agent-scope.yaml`; o modelo recebe o código do módulo (o arquivo do erro sempre primeiro) e só as assinaturas públicas das dependências.
 - **Sandbox:** clone no `commit_sha` do incidente, rede Docker `internal=True`, `cap_drop=ALL`, Postgres efêmero em `tmpfs` e limite de tempo por comando.
 - **Loop RED/GREEN:** saídas estruturadas (Pydantic) via LiteLLM, reprodução obrigatória, guardrails de escopo e memória de invariantes por módulo.
-- **Modo proativo em PRs (`repromend audit-pr`):** audita o diff de um Pull Request por módulo usando a memória de invariantes e testes de borda na sandbox antes do merge, pela CLI, por webhook do GitHub ou por GitHub Action reutilizável ([`examples/proactive/`](examples/proactive/README.md)).
+- **Modo proativo em PRs (`repromend audit-pr`):** audita o diff de um Pull Request por módulo usando a memória de invariantes e testes de borda na sandbox antes do merge, pela CLI, por webhook do GitHub ou por GitHub Action reutilizável ([`examples/proactive/`](examples/proactive/README.pt-BR.md)).
 - **Triagem de falhas externas:** timeout, limite de requisições (HTTP 429), provedor fora do ar, acesso bloqueado e banco inacessível (como um Supabase gratuito pausado) não são tratados como bug: viram um diagnóstico com a ação a tomar, sem modelo, sandbox nem PR.
 - **Entrega:** PR no GitHub com o teste de regressão e o patch, ou rascunho local em modo *dry-run*.
 - **Alertas:** um aviso por incidente (falha externa, correção pronta, correção que não passou ou erro no ciclo) por webhook, com o texto pronto para mensagem.
@@ -322,7 +322,7 @@ Rodar o mesmo incidente de novo com PR real não falha por "branch já existe": 
 
 ### Modo proativo por Webhook do GitHub
 
-Além de rodar `repromend audit-pr` pela CLI ou pela GitHub Action reutilizável ([`examples/proactive/`](examples/proactive/README.md)), o daemon pode receber webhooks de Pull Request direto em `POST /webhooks/github`:
+Além de rodar `repromend audit-pr` pela CLI ou pela GitHub Action reutilizável ([`examples/proactive/`](examples/proactive/README.pt-BR.md)), o daemon pode receber webhooks de Pull Request direto em `POST /webhooks/github`:
 
 1. Defina `REPROMEND_GITHUB_WEBHOOK_SECRET` no ambiente do daemon (sem ela, `POST /webhooks/github` fica desligada e responde `404`).
 2. Configure o webhook no repositório do GitHub:
