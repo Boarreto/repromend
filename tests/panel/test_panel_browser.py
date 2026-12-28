@@ -9,6 +9,7 @@ import re
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
+import pytest
 from playwright.sync_api import ConsoleMessage, Page, Route, expect
 
 
@@ -223,6 +224,34 @@ def test_query_incident_opens_target_incident(
     expect(panel_page.locator("#home")).to_be_hidden()
     expect(panel_page.locator("#detail")).to_contain_text("inc-ext-01")
     expect(panel_page.locator("#detail")).to_contain_text("TimeoutError")
+
+
+@pytest.mark.parametrize("width", [890, 390])
+def test_long_sandbox_command_fits_incident_detail(
+    panel_page: Page, panel_url: str, api_gate: _ApiGate, width: int
+) -> None:
+    """Um caminho sem espaços deve quebrar a linha sem alargar o detalhe."""
+    path = "/api/incidents/inc-fix-01"
+    detail = panel_page.request.get(panel_url + path).json()
+    command = "pytest -q tests/test_" + "regression_" * 14 + "case.py"
+    detail["progress"].append(
+        {
+            "at": detail["progress"][-1]["at"],
+            "step": "sandbox_finished",
+            "phase": "green",
+            "success": True,
+            "executions": [{"command": command, "exit_code": 0, "duration_seconds": 1}],
+        }
+    )
+    api_gate.override_json(path, detail)
+    panel_page.set_viewport_size({"width": width, "height": 800})
+    panel_page.goto(f"{panel_url}/ui#incidents/inc-fix-01")
+    pane = panel_page.locator("#detail")
+    cmd = pane.locator(".exec .cmd")
+    expect(cmd).to_have_text(command)
+    expect(cmd).to_be_visible()
+    assert pane.evaluate("el => el.scrollWidth <= el.clientWidth")
+    assert cmd.evaluate("el => el.getClientRects().length > 1")
 
 
 def test_invalid_hash_opens_home_without_console_errors(
