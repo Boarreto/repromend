@@ -3,6 +3,7 @@
 # Provided "AS IS", without warranty of any kind. See LICENSE.
 
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -130,6 +131,73 @@ def test_ignored_scope_is_visible_without_starting_a_job(
     assert warning.isprintable()
     assert client.get("/api/incidents").json() == {"incidents": []}
     assert EventStore(api.event_store.state_dir).ignored_scope() == ignored
+
+
+@pytest.mark.parametrize("failure_stage", ["write", "replace"])
+def test_ignored_scope_responds_and_recovers_after_persistence_failure(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    failure_stage: str,
+) -> None:
+    monkeypatch.setattr(api, "_docker_status", lambda: {"ok": False})
+    monkeypatch.setattr(api, "_run_healing_job", lambda *_: pytest.fail("unexpected repair"))
+    monkeypatch.setattr(api, "_run_external_job", lambda *_: pytest.fail("unexpected triage"))
+    state_dir = api.event_store.state_dir
+    stored = state_dir / "ignored_scope.json"
+    temporary = stored.with_suffix(".tmp")
+    http_client = TestClient(
+        api.app,
+        base_url=str(client.base_url),
+        client=("127.0.0.1", 50000),
+        raise_server_exceptions=False,
+    )
+
+    def ignore(filename: str) -> None:
+        payload = _event().model_dump(mode="json")
+        payload["culprit_file"] = filename
+        response = http_client.post("/events", json=payload)
+        assert response.status_code == 202
+        assert response.json() == {"status": "ignored", "reason": "file_outside_any_agent_scope"}
+
+    ignore("shared/first.py")
+    original = stored.read_bytes()
+    with monkeypatch.context() as failing:
+        if failure_stage == "write":
+            temporary.mkdir()  # A directory at the temporary filename prevents writing it.
+        else:
+            replace = os.replace
+
+            def locked_replace(src: Any, dst: Any) -> None:
+                if Path(dst) == stored:
+                    raise PermissionError("private-state-path@example.org")
+                replace(src, dst)
+
+            failing.setattr(os, "replace", locked_replace)
+        try:
+            ignore("shared/second.py")
+            ignore("shared/second.py")
+        finally:
+            if failure_stage == "write":
+                temporary.rmdir()
+
+    assert stored.read_bytes() == original
+    assert client.get("/api/status").json()["ignored_scope"] == {
+        "total": 3,
+        "files": ["shared/second.py", "shared/first.py"],
+    }
+    warnings = [record for record in caplog.records if record.name == "repromend.daemon.storage"]
+    assert len(warnings) == 2
+    assert all(
+        record.levelname == "WARNING" and "ignored_scope" in record.message for record in warnings
+    )
+    assert "private-state-path@example.org" not in caplog.text
+    assert client.get("/api/incidents").json() == {"incidents": []}
+
+    ignore("shared/third.py")
+    expected = {"total": 4, "files": ["shared/third.py", "shared/second.py", "shared/first.py"]}
+    assert client.get("/api/status").json()["ignored_scope"] == expected
+    assert EventStore(state_dir).ignored_scope() == expected
 
 
 def test_clear_ignored_scope_requires_panel_and_survives_restart(

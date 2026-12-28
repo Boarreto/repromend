@@ -3,6 +3,7 @@
 # Provided "AS IS", without warranty of any kind. See LICENSE.
 
 import json
+import logging
 import os
 import re
 import threading
@@ -13,6 +14,8 @@ from typing import Any
 from pydantic import BaseModel, Field, ValidationError
 
 from repromend.schemas.events import ErrorEvent
+
+logger = logging.getLogger(__name__)
 
 # event_id vem de fora (POST /events) e vira nome de arquivo: só caracteres seguros.
 _SAFE_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -99,10 +102,17 @@ class EventStore:
         with self._ignored_lock:
             files = [filename, *(f for f in self._ignored.files if f != filename)]
             updated = _IgnoredScope(total=self._ignored.total + 1, files=files[:5])
-            tmp = self._ignored_path.with_suffix(".tmp")
-            tmp.write_text(updated.model_dump_json(), encoding="utf-8")
-            os.replace(tmp, self._ignored_path)
             self._ignored = updated
+            tmp = self._ignored_path.with_suffix(".tmp")
+            try:
+                tmp.write_text(updated.model_dump_json(), encoding="utf-8")
+                os.replace(tmp, self._ignored_path)
+            except OSError as exc:
+                # A próxima gravação leva também as contagens que só ficaram na memória.
+                logger.warning(
+                    "Não foi possível gravar ignored_scope.json: %s; contador mantido em memória",
+                    type(exc).__name__,
+                )
 
     def clear_ignored_scope(self) -> None:
         with self._ignored_lock:
