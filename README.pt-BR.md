@@ -257,8 +257,8 @@ O middleware também aceita esses valores como argumentos (`daemon_url`, `token`
 Em scripts, consumidores de fila e tarefas agendadas, chame o SDK no tratamento da exceção.
 Inicie o processo na raiz do repositório com as mesmas variáveis de ambiente acima.
 O evento vai sem requisição. Sem um loop de eventos ativo, a chamada espera a tentativa
-de envio; com um loop asyncio ativo, o envio ocorre em segundo plano e pode não terminar
-se o loop for encerrado logo em seguida.
+de envio sem alterar o loop da aplicação. Com um loop ativo, uma thread em segundo
+plano faz o envio de forma independente; o encerramento normal do processo aguarda a tentativa.
 
 ```python
 from repromend.sdk import capture_exception

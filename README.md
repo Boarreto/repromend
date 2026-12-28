@@ -278,8 +278,8 @@ uvicorn app.main:app --port 8000
 For scripts, queue consumers and scheduled jobs, call the SDK in the exception handler.
 Start the worker from the repository root with the same environment variables as above.
 No request context is attached. With no running event loop, the call waits for the send
-attempt; in a running asyncio loop it schedules a background send, so delivery is best
-effort if the loop exits immediately.
+attempt without changing the application's loop. With a running loop, a background
+thread sends the event independently; normal process shutdown waits for the attempt.
 
 ```python
 from repromend.sdk import capture_exception

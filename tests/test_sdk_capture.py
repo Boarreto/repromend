@@ -6,7 +6,10 @@ import asyncio
 import json
 import logging
 from collections.abc import Callable
+from logging.handlers import QueueHandler
 from pathlib import Path
+from queue import Queue
+from threading import Event
 
 import httpx
 import pytest
@@ -17,7 +20,7 @@ from repromend.sdk import capture_exception
 
 @pytest.fixture
 def transport(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
-    real_client = httpx.AsyncClient
+    real_async_client, real_sync_client = httpx.AsyncClient, httpx.Client
     monkeypatch.setenv("REPROMEND_ENABLED", "True")
     monkeypatch.setenv("REPROMEND_DAEMON_URL", "https://daemon.example.test")
     monkeypatch.setenv("REPROMEND_COMMIT_SHA", "release-42")
@@ -27,7 +30,12 @@ def transport(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
         monkeypatch.setattr(
             httpx,
             "AsyncClient",
-            lambda **kw: real_client(transport=httpx.MockTransport(handler), **kw),
+            lambda **kw: real_async_client(transport=httpx.MockTransport(handler), **kw),
+        )
+        monkeypatch.setattr(
+            httpx,
+            "Client",
+            lambda **kw: real_sync_client(transport=httpx.MockTransport(handler), **kw),
         )
 
     return install
@@ -63,29 +71,53 @@ def test_capture_from_a_script(transport: Callable[..., None]) -> None:
     assert "test-only" not in json.dumps(event.model_dump(mode="json"))
 
 
-def test_capture_in_a_running_loop(transport: Callable[..., None]) -> None:
+def test_capture_preserves_a_configured_loop(transport: Callable[..., None]) -> None:
+    transport(lambda _request: httpx.Response(202))
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        capture_exception(ValueError("synthetic record"))
+        assert asyncio.get_event_loop() is loop
+    finally:
+        asyncio.set_event_loop(None)
+        loop.close()
+
+
+def test_capture_survives_async_main_reraising(transport: Callable[..., None]) -> None:
+    # Completion must be independent of the application's loop, even when
+    # there is no more time to run background tasks before it closes.
+    loop_closed, delivered = Event(), Event()
+    original = LookupError("record missing")
+    events: list[ErrorEvent] = []
+
+    def accept(request: httpx.Request) -> httpx.Response:
+        if not loop_closed.wait(timeout=3):
+            raise TimeoutError("send blocked the caller loop")
+        events.append(ErrorEvent.model_validate_json(request.content))
+        delivered.set()
+        return httpx.Response(202)
+
     async def run() -> None:
-        sent = asyncio.Event()
-        events: list[ErrorEvent] = []
+        try:
+            raise original
+        except LookupError as exc:
+            capture_exception(exc)
+            raise
 
-        def accept(request: httpx.Request) -> httpx.Response:
-            events.append(ErrorEvent.model_validate_json(request.content))
-            sent.set()
-            return httpx.Response(202)
-
-        transport(accept)
-        capture_exception(LookupError("record missing"))
-        await asyncio.wait_for(sent.wait(), timeout=2)
-        [event] = events
-        assert event.request is None and event.exception_type == "LookupError"
-
-    asyncio.run(run())
+    transport(accept)
+    try:
+        with pytest.raises(LookupError) as err:
+            asyncio.run(run())
+    finally:
+        loop_closed.set()
+    assert err.value is original
+    assert delivered.wait(timeout=3)
+    [event] = events
+    assert event.request is None and event.exception_type == "LookupError"
 
 
 @pytest.mark.parametrize("in_loop", [False, True])
-def test_daemon_down_preserves_original(
-    in_loop: bool, transport: Callable[..., None], caplog: pytest.LogCaptureFixture
-) -> None:
+def test_daemon_down_preserves_original(in_loop: bool, transport: Callable[..., None]) -> None:
     def refuse(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("synthetic outage", request=request)
 
@@ -100,18 +132,20 @@ def test_daemon_down_preserves_original(
             raise
 
     async def run() -> None:
-        try:
-            handle()
-        finally:
-            await asyncio.sleep(0)  # Let the queued send reach the in-memory transport.
+        handle()
 
-    with (
-        caplog.at_level(logging.WARNING, logger="repromend.sdk"),
-        pytest.raises(LookupError) as err,
-    ):
-        asyncio.run(run()) if in_loop else handle()
+    warnings: Queue[logging.LogRecord] = Queue()
+    handler = QueueHandler(warnings)
+    sdk_logger = logging.getLogger("repromend.sdk")
+    sdk_logger.addHandler(handler)
+    try:
+        with pytest.raises(LookupError) as err:
+            asyncio.run(run()) if in_loop else handle()
+        message = warnings.get(timeout=3).getMessage()
+    finally:
+        sdk_logger.removeHandler(handler)
     assert err.value is original
-    assert "ConnectError" in caplog.text and "synthetic record" not in caplog.text
+    assert "ConnectError" in message and "synthetic record" not in message
 
 
 @pytest.mark.parametrize("setting", [None, "false"])

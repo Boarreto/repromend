@@ -64,7 +64,9 @@ def test_send_failure_is_logged_in_one_line_without_the_event(
 
     _use_transport(monkeypatch, refuse)
     event = _event()
-    middleware = ReproMendMiddleware(_app, daemon_url="http://127.0.0.1:9/events")
+    middleware = ReproMendMiddleware(
+        _app, daemon_url="http://alice:private@127.0.0.1:9/events?token=hidden#fragment"
+    )
 
     with caplog.at_level(logging.WARNING, logger="repromend.sdk"):
         asyncio.run(middleware._send_event(event))  # não levanta
@@ -74,19 +76,23 @@ def test_send_failure_is_logged_in_one_line_without_the_event(
     assert record.levelno == logging.WARNING
     assert event.event_id in message and "ConnectError" in message
     assert "\n" not in message and record.exc_info is None
-    assert "segredo-do-corpo" not in message
+    assert "http://127.0.0.1:9" in message
+    assert all(
+        s not in message for s in ("alice", "private", "hidden", "fragment", "segredo-do-corpo")
+    )
 
 
 def test_daemon_rejection_is_logged(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     _use_transport(monkeypatch, lambda request: httpx.Response(401))
-    middleware = ReproMendMiddleware(_app, daemon_url="http://d/events")
+    middleware = ReproMendMiddleware(_app, daemon_url="http://alice:private@d/events?token=hidden")
 
     with caplog.at_level(logging.WARNING, logger="repromend.sdk"):
         asyncio.run(middleware._send_event(_event()))
 
-    assert any("HTTP 401" in r.getMessage() for r in caplog.records)
+    assert "HTTP 401" in caplog.text and "http://d" in caplog.text
+    assert all(s not in caplog.text for s in ("alice", "private", "hidden"))
 
 
 def test_successful_send_logs_nothing(

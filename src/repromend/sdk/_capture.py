@@ -8,6 +8,7 @@ import os
 import traceback
 import uuid
 from pathlib import Path
+from threading import Thread
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -157,39 +158,56 @@ class EventReporter:
         tasks.add(task)
         task.add_done_callback(tasks.discard)
 
+    def _headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self.token}"} if self.token else {}
+
+    def _log_send_failure(self, event: ErrorEvent, exc: Exception) -> None:
+        logger.warning(
+            "ReproMend: evento %s não chegou ao daemon %s: %s",
+            event.event_id,
+            clean_url(self.daemon_url) or "?",
+            type(exc).__name__,
+        )
+
+    def _check_status(self, event: ErrorEvent, status: int) -> None:
+        if status >= 400:
+            logger.warning(
+                "ReproMend: daemon %s recusou o evento %s: HTTP %s",
+                clean_url(self.daemon_url) or "?",
+                event.event_id,
+                status,
+            )
+
     async def _send_event(self, event: ErrorEvent) -> None:
-        # Falha no daemon jamais pode afetar a aplicação: só registra uma linha, sem o evento.
         try:
             # httpx é opcional; importar o sanitizador não exige o extra [sdk].
             import httpx
 
             async with httpx.AsyncClient(timeout=SEND_TIMEOUT) as client:
-                headers = {"Authorization": f"Bearer {self.token}"} if self.token else {}
                 response = await client.post(
-                    self.daemon_url, json=event.model_dump(mode="json"), headers=headers
+                    self.daemon_url, json=event.model_dump(mode="json"), headers=self._headers()
                 )
         except Exception as exc:
-            logger.warning(
-                "ReproMend: evento %s não chegou ao daemon: %s",
-                event.event_id,
-                type(exc).__name__,
-            )
-            return
-        if response.status_code >= 400:
-            logger.warning(
-                "ReproMend: daemon recusou o evento %s: HTTP %s",
-                event.event_id,
-                response.status_code,
-            )
+            self._log_send_failure(event, exc)
+        else:
+            self._check_status(event, response.status_code)
 
+    def _send_event_sync(self, event: ErrorEvent) -> None:
+        try:
+            import httpx
 
-# asyncio só mantém referências fracas às tarefas. Workers podem capturar vários erros
-# antes que o primeiro envio termine.
-_pending: set[asyncio.Task[None]] = set()
+            with httpx.Client(timeout=SEND_TIMEOUT) as client:
+                response = client.post(
+                    self.daemon_url, json=event.model_dump(mode="json"), headers=self._headers()
+                )
+        except Exception as exc:
+            self._log_send_failure(event, exc)
+        else:
+            self._check_status(event, response.status_code)
 
 
 def capture_exception(exc: BaseException) -> None:
-    """Envia um erro sem requisição; num loop ativo, agenda o envio em segundo plano."""
+    """Reporta um erro sem criar nem alterar o loop de eventos da aplicação."""
     try:
         if not enabled_from_env():
             return
@@ -198,9 +216,9 @@ def capture_exception(exc: BaseException) -> None:
         try:
             asyncio.get_running_loop()
         except RuntimeError:
-            # Scripts curtos não devem perder o evento quando o processo termina.
-            asyncio.run(reporter._send_event(event))
+            reporter._send_event_sync(event)
         else:
-            reporter._dispatch_async(event, _pending)
+            # Sobrevive ao encerramento do loop sem bloquear a aplicação.
+            Thread(target=reporter._send_event_sync, args=(event,), daemon=False).start()
     except Exception as failure:
         logger.warning("ReproMend: não deu para capturar o erro: %s", type(failure).__name__)
