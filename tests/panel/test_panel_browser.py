@@ -604,6 +604,52 @@ def test_all_counted_cooldowns_can_be_released(panel_page: Page, panel_url: str)
             api.cooldown_store.clear(fingerprint)
 
 
+def test_clearing_all_cooldowns_requires_confirmation(
+    panel_page: Page, panel_url: str
+) -> None:
+    """Cancelar e Escape mantêm os cooldowns. Só a confirmação envia DELETE."""
+    fingerprints = ["panel-clear-a", "panel-clear-b"]
+    for fingerprint in fingerprints:
+        api.cooldown_store.should_process(fingerprint, "estoque-guardian", 20)
+    try:
+        panel_page.goto(f"{panel_url}/ui")
+        box = panel_page.locator("#cooldowns-box")
+        expect(box.get_by_role("heading")).to_have_text("Deduplicação (Cooldown · 2)")
+        deletes: list[str] = []
+        panel_page.on(
+            "request",
+            lambda req: deletes.append(req.url) if req.method == "DELETE" else None,
+        )
+
+        clear_all = box.get_by_role("button", name="Limpar todos")
+        clear_all.click()
+        dialog = panel_page.get_by_role("dialog", name="Limpar todos os cooldowns?")
+        expect(dialog).to_be_visible()
+        expect(dialog.get_by_role("button", name="Cancelar")).to_be_focused()
+
+        panel_page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden()
+        expect(clear_all).to_be_focused()
+        expect(box.get_by_role("heading")).to_have_text("Deduplicação (Cooldown · 2)")
+
+        clear_all.click()
+        dialog.get_by_role("button", name="Cancelar").click()
+        expect(dialog).to_be_hidden()
+        expect(box.get_by_role("heading")).to_have_text("Deduplicação (Cooldown · 2)")
+        assert not deletes
+
+        clear_all.click()
+        dialog.get_by_role("button", name="Limpar todos").click()
+        expect(box).to_have_count(0)
+        assert deletes == [f"{panel_url}/api/cooldowns"]
+        response = panel_page.request.get(f"{panel_url}/api/cooldowns")
+        remaining = {entry["fingerprint"] for entry in response.json()["cooldowns"]}
+        assert not remaining.intersection(fingerprints)
+    finally:
+        for fingerprint in fingerprints:
+            api.cooldown_store.clear(fingerprint)
+
+
 def test_guardian_memory_crud_and_patch_button(
     panel_page: Page,
     panel_url: str,

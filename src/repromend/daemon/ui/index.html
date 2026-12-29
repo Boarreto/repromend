@@ -4758,6 +4758,9 @@
       "Todos os cooldowns foram limpos.": "All cooldowns were cleared.",
       "Erro ao limpar cooldowns: {0}": "Could not clear cooldowns: {0}",
       "Limpar todos": "Clear all",
+      "Limpar todos os cooldowns?": "Clear all cooldowns?",
+      "Todos os fingerprints em cooldown serão liberados. O próximo erro repetido de cada um será processado de novo e pode chamar o modelo.": "All fingerprints in cooldown will be released. The next repeated error from each one will be processed again and may call the model.",
+      "A lista mudou. Confira os cooldowns e tente novamente.": "The list changed. Check the cooldowns and try again.",
       "Fingerprints em cooldown": "Fingerprints in cooldown",
       "Cooldown de {0} liberado.": "Cooldown of {0} released.",
       "Erro ao liberar cooldown: {0}": "Could not release the cooldown: {0}",
@@ -7448,6 +7451,42 @@
       dialog.showModal();
     }
 
+    function confirmCooldownClear(trigger) {
+      const dialog = el("dialog", {
+        class: "confirm-dialog",
+        "aria-labelledby": "cooldown-clear-title",
+        "aria-describedby": "cooldown-clear-description",
+      },
+        el("h2", { id: "cooldown-clear-title" }, tr("Limpar todos os cooldowns?")),
+        el("p", { id: "cooldown-clear-description" },
+          tr("Todos os fingerprints em cooldown serão liberados. O próximo erro repetido de cada um será processado de novo e pode chamar o modelo.")),
+        el("form", { method: "dialog", class: "actions" },
+          el("button", { value: "cancel", class: "secondary", autofocus: true }, tr("Cancelar")),
+          el("button", { value: "clear", class: "confirm-remove" }, tr("Limpar todos"))),
+      );
+      dialog.addEventListener("close", async () => {
+        dialog.remove();
+        if (dialog.returnValue !== "clear") return;
+        // A atualização periódica pode ter trocado a lista enquanto o diálogo estava aberto.
+        if (!trigger.isConnected) {
+          toast(tr("A lista mudou. Confira os cooldowns e tente novamente."), true);
+          return;
+        }
+        trigger.disabled = true;
+        try {
+          await getJson("/api/cooldowns", "DELETE");
+          toast(tr("Todos os cooldowns foram limpos."));
+          await loadGuardians(true);
+        } catch (err) {
+          toast(tr`Erro ao limpar cooldowns: ${err.message}`, true);
+          trigger.disabled = false;
+          trigger.focus();
+        }
+      });
+      document.body.append(dialog);
+      dialog.showModal();
+    }
+
     function renderGuardians(agents, reports, cooldowns = []) {
       lastGuardiansData = { agents, reports, cooldowns };
       const box = document.getElementById("guardians");
@@ -7571,15 +7610,7 @@
             el("h3", {}, tr`Deduplicação (Cooldown · ${cooldowns.length})`),
             el("button", {
               type: "button", class: "copy",
-              onclick: async () => {
-                try {
-                  await getJson("/api/cooldowns", "DELETE");
-                  toast(tr("Todos os cooldowns foram limpos."));
-                  await loadGuardians(true);
-                } catch (err) {
-                  toast(tr`Erro ao limpar cooldowns: ${err.message}`, true);
-                }
-              },
+              onclick: (ev) => confirmCooldownClear(ev.currentTarget),
             }, tr("Limpar todos"))),
           el("ul", { class: "feed", tabindex: "0", "aria-label": tr("Fingerprints em cooldown") }, cooldowns.map((cd) => el("li", {},
             el("span", { class: "when" }, time(cd.last_triggered_at)),
