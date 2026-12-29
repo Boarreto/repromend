@@ -1163,3 +1163,82 @@ def test_computer_screen_shows_notifications_and_autostart(
     expect(pane).to_contain_text("Avisar neste computador")
     pane.get_by_role("button", name="Mostrar aviso de teste").click()
     expect(pane.locator(".result")).to_contain_text("Notificação de teste:")
+
+
+def test_export_filtered_incidents_as_csv(panel_page: Page, panel_url: str) -> None:
+    """Exportar CSV baixa a lista filtrada com data, status, agente, arquivo e tipo."""
+    import csv
+    import io
+
+    panel_page.goto(f"{panel_url}/ui#incidents")
+    expect(panel_page.locator("#list .item")).to_have_count(14)
+    panel_page.locator("#filter-q").fill("TimeoutError")
+    expect(panel_page.locator("#list .item")).to_have_count(1)
+
+    with panel_page.expect_download() as caught:
+        panel_page.locator("#filter-export").click()
+    download = caught.value
+    assert download.suggested_filename == "repromend-incidents.csv"
+    path = download.path()
+    assert path is not None
+    rows = list(csv.reader(io.StringIO(Path(path).read_text(encoding="utf-8"))))
+
+    assert rows[0] == ["date", "status", "agent", "file", "exception_type"]
+    assert len(rows) == 2
+    datetime.fromisoformat(rows[1][0])
+    assert rows[1][1:] == [
+        "externo",
+        "pedidos-guardian",
+        "app/modules/pedidos/gateway.py",
+        "TimeoutError",
+    ]
+
+
+def test_export_csv_neutralises_formula_cells(panel_page: Page, panel_url: str) -> None:
+    """Células que começam com =, +, - ou @ recebem apóstrofo para não virarem fórmula."""
+    import csv
+    import io
+
+    now_iso = datetime.now(UTC).isoformat()
+    base = {
+        "timestamp": now_iso,
+        "exception_message": "formula",
+        "culprit_function": "run",
+        "status": "fixed",
+        "last_step": "pr",
+        "updated_at": now_iso,
+    }
+    incidents = [
+        {
+            **base,
+            "event_id": "inc-csv-01",
+            "exception_type": "=1+1",
+            "culprit_file": "@app/evil.py",
+            "agent": "+agent",
+        },
+        {
+            **base,
+            "event_id": "inc-csv-02",
+            "exception_type": "-2",
+            "culprit_file": "-app/other.py",
+            "agent": "@agent",
+        },
+    ]
+    panel_page.route(
+        re.compile(r"/api/incidents\?.*$"),
+        lambda route: route.fulfill(json={"incidents": incidents}),
+    )
+    panel_page.goto(f"{panel_url}/ui#incidents")
+    expect(panel_page.locator("#list .item")).to_have_count(2)
+
+    with panel_page.expect_download() as caught:
+        panel_page.locator("#filter-export").click()
+    path = caught.value.path()
+    assert path is not None
+    rows = list(csv.reader(io.StringIO(Path(path).read_text(encoding="utf-8"))))[1:]
+    assert sorted(tuple(row[2:]) for row in rows) == sorted(
+        [
+            ("'+agent", "'@app/evil.py", "'=1+1"),
+            ("'@agent", "'-app/other.py", "'-2"),
+        ]
+    )

@@ -4352,6 +4352,7 @@
               </div>
             </div>
             <button type="button" class="date-clear" id="filter-clear" hidden>Limpar</button>
+            <button type="button" class="date-clear" id="filter-export">Exportar CSV</button>
           </div>
         </div>
         <nav id="list" aria-label="Incidentes" aria-busy="true"></nav>
@@ -5003,6 +5004,7 @@
       "Selecionado": "Selected",
       "Com incidente": "Has incidents",
       "Limpar": "Clear",
+      "Exportar CSV": "Export CSV",
       "recebido": "received",
       "corrigido": "fixed",
       "bloqueado": "blocked",
@@ -5724,6 +5726,29 @@
       return matchesQueryAndDate(inc);
     }
 
+    // Exportação CSV da lista filtrada. Células que começam com =, +, - ou @ recebem um
+    // apóstrofo para a planilha não interpretar o texto como fórmula.
+    function csvCell(value) {
+      let text = value === null || value === undefined ? "" : String(value);
+      if (/^[=+\-@]/.test(text)) text = `'${text}`;
+      if (/[",\r\n]/.test(text)) text = `"${text.replace(/"/g, '""')}"`;
+      return text;
+    }
+
+    function incidentsCsv(incidents) {
+      const rows = [["date", "status", "agent", "file", "exception_type"]];
+      for (const inc of incidents) {
+        rows.push([
+          inc.timestamp || "",
+          STATUS[inc.status] || inc.status || "",
+          inc.agent || "",
+          inc.culprit_file || "",
+          inc.exception_type || "",
+        ]);
+      }
+      return rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+    }
+
     function renderFilters(incidents) {
       const scopedBase = (listFilter.q || listFilter.from || listFilter.to)
         ? incidents.filter(matchesQueryAndDate)
@@ -5757,6 +5782,7 @@
 
     const incidentPageSize = 200;
     let listLimit = incidentPageSize;
+    let visibleIncidents = [];
     let listScope = "";
     let listRequest = 0;
     let listLoading = false;
@@ -5819,6 +5845,7 @@
           if (inc.timestamp) incidentDays.add(toYmd(new Date(inc.timestamp)));
         }
         const incidents = all.filter(matchesFilter);
+        visibleIncidents = incidents;
         const nextSelected = incidents.length
           ? (selected && incidents.some((inc) => inc.event_id === selected) ? selected : incidents[0].event_id)
           : null;
@@ -9376,6 +9403,13 @@
       document.getElementById("filter-from").value = "";
       document.getElementById("filter-to").value = "";
       applyFilterAndReload();
+    };
+    document.getElementById("filter-export").onclick = () => {
+      const blob = new Blob([incidentsCsv(visibleIncidents)], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = el("a", { href: url, download: "repromend-incidents.csv" });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
     document.getElementById("session-lock").onclick = lockSession;
     syncSessionLock();
