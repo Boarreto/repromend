@@ -1163,3 +1163,38 @@ def test_computer_screen_shows_notifications_and_autostart(
     expect(pane).to_contain_text("Avisar neste computador")
     pane.get_by_role("button", name="Mostrar aviso de teste").click()
     expect(pane.locator(".result")).to_contain_text("Notificação de teste:")
+
+
+def test_incident_filters_survive_reload_and_clear(panel_page: Page, panel_url: str) -> None:
+    """Busca, datas e chip de status continuam aplicados depois do F5; Limpar apaga tudo."""
+    panel_page.goto(f"{panel_url}/ui#incidents")
+    items = panel_page.locator("#list .item")
+    chips = panel_page.locator("#filters button.chip")
+    expect(items).to_have_count(14)
+
+    chips.filter(has_text="Externos").click()
+    expect(chips.filter(has_text="Externos")).to_have_attribute("aria-pressed", "true")
+    expect(items).to_have_count(1)
+    panel_page.locator("#filter-q").fill("TimeoutError")
+    panel_page.locator("#filter-from").fill("01/01/2020")
+    panel_page.locator("#filter-from").press("Tab")
+    expect(items).to_have_count(1)
+    expect(items.first).to_contain_text("TimeoutError")
+
+    panel_page.reload()
+    expect(panel_page.locator("#filter-q")).to_have_value("TimeoutError")
+    expect(panel_page.locator("#filter-from")).to_have_value("01/01/2020")
+    expect(chips.filter(has_text="Externos")).to_have_attribute("aria-pressed", "true")
+    expect(items).to_have_count(1)
+    expect(items.first).to_contain_text("TimeoutError")
+
+    panel_page.locator("#filter-clear").click()
+    expect(panel_page.locator("#filter-q")).to_have_value("")
+    expect(panel_page.locator("#filter-from")).to_have_value("")
+    expect(chips.filter(has_text="Todos")).to_have_attribute("aria-pressed", "true")
+    expect(items).to_have_count(14)
+
+    panel_page.reload()
+    expect(panel_page.locator("#filter-q")).to_have_value("")
+    expect(chips.filter(has_text="Todos")).to_have_attribute("aria-pressed", "true")
+    expect(items).to_have_count(14)
