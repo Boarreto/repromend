@@ -1003,3 +1003,46 @@ def test_token_usage_tile_and_warning(panel_page: Page, panel_url: str, api_gate
         expect(panel_page.locator("#token-warning")).to_be_hidden()
     finally:
         api_gate.clear_override()
+
+
+def test_clear_all_cooldowns_requires_confirmation(panel_page: Page, panel_url: str) -> None:
+    """Limpar todos só envia DELETE /api/cooldowns após confirmar no diálogo."""
+    from repromend.daemon import api
+
+    fingerprints = ["confirm-clear-01", "confirm-clear-02"]
+    for fingerprint in fingerprints:
+        api.cooldown_store.should_process(fingerprint, "estoque-guardian", 20)
+    deletes: list[str] = []
+
+    def track_delete(route) -> None:
+        if route.request.method == "DELETE" and route.request.url.endswith("/api/cooldowns"):
+            deletes.append(route.request.url)
+        route.continue_()
+
+    panel_page.route("**/api/cooldowns", track_delete)
+    try:
+        panel_page.goto(f"{panel_url}/ui")
+        box = panel_page.locator("#cooldowns-box")
+        expect(box.get_by_role("heading")).to_have_text("Deduplicação (Cooldown · 2)")
+
+        box.get_by_role("button", name="Limpar todos").click()
+        dialog = panel_page.get_by_role("dialog", name="Limpar todos os cooldowns?")
+        expect(dialog).to_be_visible()
+        expect(dialog).to_contain_text("2 fingerprint(s)")
+        dialog.get_by_role("button", name="Cancelar").click()
+        expect(dialog).to_be_hidden()
+        assert deletes == []
+        expect(box.locator(".feed li")).to_have_count(2)
+
+        box.get_by_role("button", name="Limpar todos").click()
+        dialog = panel_page.get_by_role("dialog", name="Limpar todos os cooldowns?")
+        dialog.get_by_role("button", name="Limpar todos").click()
+        expect(dialog).to_be_hidden()
+        expect(box).to_have_count(0)
+        assert len(deletes) == 1
+        response = panel_page.request.get(f"{panel_url}/api/cooldowns")
+        assert response.json()["cooldowns"] == []
+    finally:
+        panel_page.unroute("**/api/cooldowns", track_delete)
+        for fingerprint in fingerprints:
+            api.cooldown_store.clear(fingerprint)

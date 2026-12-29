@@ -6581,6 +6581,41 @@
       dialog.showModal();
     }
 
+    function confirmClearCooldowns(count, trigger) {
+      const dialog = el("dialog", {
+        class: "confirm-dialog",
+        "aria-labelledby": "cooldown-clear-title",
+        "aria-describedby": "cooldown-clear-description",
+      },
+        el("h2", { id: "cooldown-clear-title" }, "Limpar todos os cooldowns?"),
+        el("p", { id: "cooldown-clear-description" },
+          `Os ${count} fingerprint(s) em cooldown serão removidos; o próximo erro repetido de cada um pode ser processado novamente.`),
+        el("form", { method: "dialog", class: "actions" },
+          el("button", { value: "cancel", class: "secondary", autofocus: true }, "Cancelar"),
+          el("button", { value: "clear", class: "confirm-remove" }, "Limpar todos")),
+      );
+      dialog.addEventListener("close", async () => {
+        dialog.remove();
+        if (dialog.returnValue !== "clear") return;
+        if (!trigger.isConnected) {
+          toast("A lista mudou. Confira os cooldowns e tente novamente.", true);
+          return;
+        }
+        trigger.disabled = true;
+        try {
+          await getJson("/api/cooldowns", "DELETE");
+          toast("Todos os cooldowns foram limpos.");
+          await loadGuardians(true);
+        } catch (err) {
+          toast(`Erro ao limpar cooldowns: ${err.message}`, true);
+          trigger.disabled = false;
+          trigger.focus();
+        }
+      });
+      document.body.append(dialog);
+      dialog.showModal();
+    }
+
     function renderGuardians(agents, reports, cooldowns = []) {
       lastGuardiansData = { agents, reports, cooldowns };
       const box = document.getElementById("guardians");
@@ -6704,15 +6739,7 @@
             el("h3", {}, `Deduplicação (Cooldown · ${cooldowns.length})`),
             el("button", {
               type: "button", class: "copy",
-              onclick: async () => {
-                try {
-                  await getJson("/api/cooldowns", "DELETE");
-                  toast("Todos os cooldowns foram limpos.");
-                  await loadGuardians(true);
-                } catch (err) {
-                  toast(`Erro ao limpar cooldowns: ${err.message}`, true);
-                }
-              },
+              onclick: (ev) => confirmClearCooldowns(cooldowns.length, ev.currentTarget),
             }, "Limpar todos")),
           el("ul", { class: "feed", tabindex: "0", "aria-label": "Fingerprints em cooldown" }, cooldowns.map((cd) => el("li", {},
             el("span", { class: "when" }, time(cd.last_triggered_at)),
