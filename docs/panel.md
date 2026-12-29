@@ -59,7 +59,7 @@ O painel mostra até 200 incidentes por vez. **Carregar mais** acrescenta a pró
 
 Em **Conexões**, **Webhooks recebidos** mostra os endereços que o GitHub e o Sentry chamam. Cada um liga quando o segredo dele é salvo. **Gerar segredo para o GitHub** cria um valor para colar nos dois lados; ele aparece inteiro só até você sair da tela.
 
-**Testar** manda uma entrega assinada para o próprio daemon, sem iniciar ciclo nenhum. As últimas entregas de cada origem aparecem com o desfecho: auditado, ignorado, em andamento ou a falha que houve. Entregas com a assinatura errada só entram num contador, zerado quando o daemon reabre. O registro fica em `webhooks.json`, na pasta de estado, sem segredos.
+**Testar** manda uma entrega assinada para o próprio daemon, sem iniciar ciclo nenhum. As últimas entregas de cada origem aparecem com o desfecho: auditado, virou incidente (com o botão que o abre), ignorado, em andamento, interrompido ou a falha que houve. **Interrompido** quer dizer que o daemon parou no meio da auditoria: no GitHub, reenvie a entrega em **Recent Deliveries**. Entregas com a assinatura errada só entram num contador, zerado quando o daemon reabre. O registro fica em `webhooks.json`, na pasta de estado, sem segredos.
 
 ## Este computador
 

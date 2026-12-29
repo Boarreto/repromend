@@ -10,6 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import litellm
 import pytest
 from fastapi.testclient import TestClient
 
@@ -152,12 +153,12 @@ def test_llm_test_uses_the_saved_key_and_hides_it_in_errors(
         seen.update(kwargs)
         raise RuntimeError(f"Incorrect API key provided: {KEY}")
 
-    monkeypatch.setattr(api.litellm, "completion", failing)
+    monkeypatch.setattr(litellm, "completion", failing)
     result = client.post("/api/connections/llm/test", headers=PANEL).json()
     assert seen["api_key"] == KEY and seen["timeout"] == 30
     assert not result["ok"] and KEY not in result["message"]
 
-    monkeypatch.setattr(api.litellm, "completion", lambda **kw: SimpleNamespace())
+    monkeypatch.setattr(litellm, "completion", lambda **kw: SimpleNamespace())
     assert client.post("/api/connections/llm/test", headers=PANEL).json()["ok"]
 
 
@@ -248,7 +249,7 @@ def test_llm_test_shows_a_plain_message_not_the_exception(
     def failing(**_kwargs: Any) -> Any:
         raise AuthenticationError("Traceback (most recent call last): segredo interno")
 
-    monkeypatch.setattr(api.litellm, "completion", failing)
+    monkeypatch.setattr(litellm, "completion", failing)
     message = client.post("/api/connections/llm/test", headers=PANEL).json()["message"]
     assert message == "O provedor recusou a chave. Confira a chave e o modelo."
 

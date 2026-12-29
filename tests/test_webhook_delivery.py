@@ -121,6 +121,50 @@ def test_log_keeps_the_latest_of_each_source_and_survives_a_restart(tmp_path: Pa
     assert github[0]["detail"] == f"PR #{MAX_DELIVERIES + 4}"
 
 
+def test_no_delivery_stays_in_progress_after_a_restart(tmp_path: Path) -> None:
+    log = WebhookLog(tmp_path / "webhooks.json")
+    log.record("github", "pull_request", "queued", "PR #1")
+    log.record("github", "pull_request", "done", "PR #2")
+    log.record("sentry", "error", "queued")
+    again = WebhookLog(tmp_path / "webhooks.json")
+    again.close_unfinished()
+    for reader in (again, WebhookLog(tmp_path / "webhooks.json")):
+        results = [item["result"] for item in reader.view("github")["deliveries"]]
+        assert results == ["done", "interrupted"]
+        assert reader.view("sentry")["deliveries"][0]["result"] == "incident"
+
+
+def test_daemon_closes_unfinished_deliveries_when_it_starts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(api, "_remove_sandbox_leftovers", lambda: None)
+    monkeypatch.setattr(api, "RESUME_ON_START", False)
+    api.webhook_log.record("github", "pull_request", "queued", "PR #1")
+    with TestClient(api.app):
+        assert api.webhook_log.view("github")["deliveries"][0]["result"] == "interrupted"
+
+
+def test_sentry_delivery_points_to_its_incident(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api.settings.update({"sentry_webhook_secret": SECRET})
+    monkeypatch.setattr(
+        api, "enqueue_error_event", lambda event, *_, **__: {"status": "queued", "event_id": "e1"}
+    )
+    frame = {"filename": "app/a.py", "function": "f", "lineno": 1, "in_app": True}
+    error = {
+        "event_id": "a" * 32,
+        "exception": {"values": [{"type": "KeyError", "stacktrace": {"frames": [frame]}}]},
+    }
+    body = json.dumps({"action": "created", "data": {"error": error}}).encode()
+    digest = hmac.new(SECRET.encode(), body, hashlib.sha256).hexdigest()
+    headers = {"Sentry-Hook-Resource": "error", "Sentry-Hook-Signature": digest}
+    response = client.post(api.SENTRY_WEBHOOK_PATH, content=body, headers=headers)
+    assert response.status_code == 202
+    [delivery] = client.get("/api/connections/webhooks").json()["sentry"]["deliveries"]
+    assert (delivery["result"], delivery["event_id"]) == ("incident", "e1")
+
+
 def test_log_ignores_a_damaged_file(tmp_path: Path) -> None:
     (tmp_path / "webhooks.json").write_text('[1, {"source": "x"}, ', encoding="utf-8")
     assert WebhookLog(tmp_path / "webhooks.json").view("github")["deliveries"] == []

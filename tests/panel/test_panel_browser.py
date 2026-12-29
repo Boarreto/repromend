@@ -1163,3 +1163,14 @@ def test_computer_screen_shows_notifications_and_autostart(
     expect(pane).to_contain_text("Avisar neste computador")
     pane.get_by_role("button", name="Mostrar aviso de teste").click()
     expect(pane.locator(".result")).to_contain_text("Notificação de teste:")
+
+
+def test_sentry_delivery_opens_its_incident(panel_page: Page, panel_url: str) -> None:
+    api.webhook_log.record("sentry", "error", "incident", "KeyError", event_id="inc-fail-02")
+    api.webhook_log.record("github", "pull_request", "interrupted", "PR #1")
+    panel_page.goto(f"{panel_url}/ui#connections/webhooks")
+    live = panel_page.locator("#webhook-live")
+    expect(live).to_contain_text("interrompido")
+    expect(live).to_contain_text("reenvie a entrega em Recent Deliveries")
+    live.get_by_role("button", name="Abrir incidente").click()
+    expect(panel_page).to_have_url(re.compile(r"#incidents/inc-fail-02$"))

@@ -57,7 +57,24 @@ class WebhookLog:
         except OSError as exc:
             logger.warning("Não deu para gravar as entregas de webhook: %s", type(exc).__name__)
 
-    def record(self, source: WebhookSource, event: str, result: str, detail: str = "") -> str:
+    def close_unfinished(self) -> None:
+        """Ao iniciar: nada que ficou "queued" num daemon anterior continua rodando."""
+        with self._lock:
+            pending = [item for item in self._deliveries if item.get("result") == "queued"]
+            for item in pending:
+                # Na 1.1.0, a entrega do Sentry que virava incidente ficava "queued" para sempre.
+                item["result"] = "interrupted" if item["source"] == "github" else "incident"
+            if pending:
+                self._save()
+
+    def record(
+        self,
+        source: WebhookSource,
+        event: str,
+        result: str,
+        detail: str = "",
+        event_id: str | None = None,
+    ) -> str:
         """Guarda uma entrega com assinatura válida e devolve o id para `update`."""
         delivery = {
             "id": uuid.uuid4().hex,
@@ -66,6 +83,7 @@ class WebhookLog:
             "event": event[:60],
             "result": result,
             "detail": detail[:MAX_DETAIL_CHARS],
+            "event_id": event_id,
         }
         with self._lock:
             mine = [item for item in self._deliveries if item["source"] == source]

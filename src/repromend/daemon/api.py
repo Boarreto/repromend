@@ -19,7 +19,6 @@ from typing import Annotated, Any
 from urllib.parse import urlsplit
 
 import httpx
-import litellm
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
@@ -141,6 +140,7 @@ def _prune_loop(days: int, stop: threading.Event) -> None:
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     # Antes de aceitar eventos: depois, a limpeza poderia derrubar a sandbox de um ciclo novo.
     _remove_sandbox_leftovers()
+    webhook_log.close_unfinished()
     if RESUME_ON_START:
         threading.Thread(target=resume_pending_jobs, name="repromend-resume", daemon=True).start()
     stop_pruning = threading.Event()
@@ -1241,6 +1241,9 @@ def api_test_llm(ref: ModelRef | None = None) -> dict[str, Any]:
         extra["api_base"] = api_base
     if api_key:
         extra["api_key"] = api_key
+    # Importado só aqui (ver orchestrator/loop.py), e fora do tempo de resposta do modelo.
+    import litellm
+
     started = time.monotonic()
     try:
         litellm.completion(
@@ -1681,7 +1684,14 @@ async def ingest_sentry_webhook(
         result = {"status": "duplicate", "event_id": event.event_id}
     outcome = str(result.get("status") or "?")
     where = f"{event.exception_type} · {event.culprit_file}"
-    webhook_log.record("sentry", resource, outcome, where)
+    webhook_log.record(
+        "sentry",
+        resource,
+        # O andamento do ciclo fica no incidente: a entrega em si já terminou.
+        "incident" if outcome == "queued" else outcome,
+        where,
+        event_id=result.get("event_id"),
+    )
     return JSONResponse(result, status_code=202)
 
 

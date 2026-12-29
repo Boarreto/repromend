@@ -4393,6 +4393,10 @@
       "ignorado": "ignored",
       "repetido": "repeated",
       "falhou": "failed",
+      "virou incidente": "became an incident",
+      "Abrir incidente": "Open incident",
+      "interrompido": "interrupted",
+      "O daemon parou no meio da auditoria. No GitHub, reenvie a entrega em Recent Deliveries.": "The daemon stopped during the audit. On GitHub, send the delivery again in Recent Deliveries.",
       "{0} entrega(s) recusada(s) desde que o daemon abriu: o segredo do outro lado é diferente.": "{0} delivery(ies) refused since the daemon started: the secret on the other side is different.",
       "Nenhuma entrega recebida ainda.": "No deliveries received yet.",
       "Desligado: salve o segredo acima para ligar.": "Off: save the secret above to turn it on.",
@@ -8491,6 +8495,7 @@
       queued: ["warn", tr("em andamento")], external: ["ok", tr("falha externa")],
       ignored: ["", tr("ignorado")], deduplicated: ["", tr("repetido")], duplicate: ["", tr("repetido")],
       error: ["bad", tr("falhou")],
+      incident: ["ok", tr("virou incidente")], interrupted: ["bad", tr("interrompido")],
     };
 
     function deliveryRow(item) {
@@ -8499,7 +8504,13 @@
         el("div", { class: "who-copy" },
           el("b", {}, item.event),
           el("div", { class: `who-meta${state === "bad" ? " bad" : ""}` },
-            [new Date(item.at).toLocaleString(LOCALE), trDaemon(item.detail)].filter(Boolean).join(" · "))),
+            [new Date(item.at).toLocaleString(LOCALE), trDaemon(item.detail)].filter(Boolean).join(" · ")),
+          item.result === "interrupted" ? el("div", { class: "who-meta" },
+            tr("O daemon parou no meio da auditoria. No GitHub, reenvie a entrega em Recent Deliveries.")) : null),
+        item.event_id ? el("button", {
+          type: "button", class: "secondary",
+          onclick: () => { selected = item.event_id; openKeys.clear(); showView("incidents"); },
+        }, tr("Abrir incidente")) : null,
         el("span", { class: `pill ${state}` }, text));
     }
 

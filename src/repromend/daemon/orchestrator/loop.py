@@ -13,7 +13,6 @@ from fnmatch import fnmatch
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, Literal, TypeVar
 
-import litellm
 from pydantic import BaseModel, Field
 
 from repromend.daemon.git_repo import read_file, resolve_commit
@@ -205,13 +204,6 @@ class HealingOutcome(BaseModel):
     injection_hints: list[str] = Field(default_factory=list)
 
 
-# Erros passageiros do provedor (sobrecarga, limite por minuto, falha interna): vale esperar
-# e tentar de novo em vez de perder o ciclo inteiro na primeira resposta.
-TRANSIENT_LLM_ERRORS: tuple[type[Exception], ...] = (
-    litellm.ServiceUnavailableError,
-    litellm.RateLimitError,
-    litellm.InternalServerError,
-)
 MAX_RETRY_WAIT_SECONDS = 120
 
 
@@ -546,6 +538,16 @@ class HealingOrchestrator:
             return self._manual_exchange.ask(SYSTEM_PROMPT, prompt, schema)
 
         self.token_usage.ensure_budget()
+        # Importado só aqui: leva vários segundos, e a CLI e o daemon abrem sem chamar o modelo.
+        import litellm
+
+        # Erros passageiros do provedor (sobrecarga, limite por minuto, falha interna): vale
+        # esperar e tentar de novo em vez de perder o ciclo inteiro na primeira resposta.
+        transient_errors = (
+            litellm.ServiceUnavailableError,
+            litellm.RateLimitError,
+            litellm.InternalServerError,
+        )
         extra: dict[str, str] = {"api_base": self.api_base} if self.api_base else {}
         if self.api_key:
             extra["api_key"] = self.api_key
@@ -567,7 +569,7 @@ class HealingOrchestrator:
                     **extra,
                 )
                 break
-            except TRANSIENT_LLM_ERRORS as exc:
+            except transient_errors as exc:
                 if isinstance(exc, litellm.RateLimitError):
                     self.token_usage.record_rate_limit()
                 if attempt >= self.llm_retries:
