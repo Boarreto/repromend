@@ -604,9 +604,7 @@ def test_all_counted_cooldowns_can_be_released(panel_page: Page, panel_url: str)
             api.cooldown_store.clear(fingerprint)
 
 
-def test_clearing_all_cooldowns_requires_confirmation(
-    panel_page: Page, panel_url: str
-) -> None:
+def test_clearing_all_cooldowns_requires_confirmation(panel_page: Page, panel_url: str) -> None:
     """Cancelar e Escape mantêm os cooldowns. Só a confirmação envia DELETE."""
     fingerprints = ["panel-clear-a", "panel-clear-b"]
     for fingerprint in fingerprints:
