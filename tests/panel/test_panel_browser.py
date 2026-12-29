@@ -320,7 +320,9 @@ def test_load_more_and_filter_older_incidents(
     chips.get_by_text("Todos").click()
     expect(items).to_have_count(501)
 
-    panel_page.evaluate("() => openIncidents({day: {key: '2026-1-1', label: '01/01'}})")
+    # Com uma atualização em andamento, o pedido do filtro só sai no ciclo seguinte.
+    with panel_page.expect_response(lambda r: "since=" in r.url):
+        panel_page.evaluate("() => openIncidents({day: {key: '2026-1-1', label: '01/01'}})")
     expect(items).to_have_count(1)
     expect(items.first).to_contain_text("OldError")
     assert panel_page.evaluate("() => incidentDays.has('2026-01-03')")
