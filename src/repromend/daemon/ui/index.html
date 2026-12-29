@@ -4906,13 +4906,19 @@
         const params = new URLSearchParams();
         if (listFilter.q.trim()) params.set("q", listFilter.q.trim());
         if (listFilter.agent) params.set("agent", listFilter.agent);
-        const from = listFilter.from && localDayBound(listFilter.from, false);
-        const to = listFilter.to && localDayBound(listFilter.to, true);
+        let from = listFilter.from && localDayBound(listFilter.from, false);
+        let to = listFilter.to && localDayBound(listFilter.to, true);
+        if (listFilter.day) {
+          const start = localDayBound(listFilter.day.key, false);
+          const end = localDayBound(listFilter.day.key, true);
+          if (!from || start > from) from = start;
+          if (!to || end < to) to = end;
+        }
         if (from) params.set("since", from.toISOString());
         // O navegador usa milissegundos e os eventos podem incluir microssegundos.
         if (to) params.set("until", to.toISOString().replace(".999Z", ".999999Z"));
         const filtered = params.size > 0;
-        const scope = JSON.stringify(listFilter);
+        const scope = params.toString();
         if (scope !== listScope) {
           listScope = scope;
           listLimit = incidentPageSize;
@@ -4943,7 +4949,7 @@
             loadList(true, all).then(() => loadDetail());
           },
         }, "Carregar mais");
-        incidentDays.clear();
+        if (!filtered) incidentDays.clear();
         for (const inc of all) {
           if (inc.timestamp) incidentDays.add(toYmd(new Date(inc.timestamp)));
         }
