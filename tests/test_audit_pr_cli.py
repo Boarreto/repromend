@@ -16,6 +16,12 @@ from repromend.daemon.proactive import auditor as proactive_auditor
 from repromend.schemas.proactive import PRChangeSet, ProactiveFinding, ProactiveReport
 
 
+@pytest.fixture(autouse=True)
+def _no_docker(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Criar o SandboxRunner já conecta ao Docker, e estes testes trocam a auditoria por um dublê.
+    monkeypatch.setattr(cli, "SandboxRunner", lambda *_args, **_kwargs: object())
+
+
 def _git(repo: Path, *args: str) -> str:
     result = subprocess.run(
         ["git", "-C", str(repo), *args],

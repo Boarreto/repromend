@@ -140,7 +140,7 @@ def _prune_loop(days: int, stop: threading.Event) -> None:
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     # Antes de aceitar eventos: depois, a limpeza poderia derrubar a sandbox de um ciclo novo.
     _remove_sandbox_leftovers()
-    webhook_log.close_unfinished()
+    webhook_log.mark_interrupted()
     if RESUME_ON_START:
         threading.Thread(target=resume_pending_jobs, name="repromend-resume", daemon=True).start()
     stop_pruning = threading.Event()
@@ -1241,12 +1241,11 @@ def api_test_llm(ref: ModelRef | None = None) -> dict[str, Any]:
         extra["api_base"] = api_base
     if api_key:
         extra["api_key"] = api_key
-    # Importado só aqui (ver orchestrator/loop.py), e fora do tempo de resposta do modelo.
-    import litellm
-
+    # Antes do cronômetro: a primeira importação leva segundos e não é demora do modelo.
+    llm = _litellm()
     started = time.monotonic()
     try:
-        litellm.completion(
+        llm.completion(
             model=model,
             messages=[{"role": "user", "content": "Responda apenas: ok"}],
             max_tokens=5,
@@ -1261,6 +1260,22 @@ def api_test_llm(ref: ModelRef | None = None) -> dict[str, Any]:
         return {"ok": False, "message": _llm_error_message(exc)}
     elapsed = int((time.monotonic() - started) * 1000)
     return {"ok": True, "message": f"{model} respondeu em {elapsed} ms.", "latency_ms": elapsed}
+
+
+def _litellm() -> Any:
+    cached = globals().get("litellm")
+    if cached is not None:
+        return cached
+    import litellm
+
+    globals()["litellm"] = litellm
+    return litellm
+
+
+def __getattr__(name: str) -> Any:
+    if name == "litellm":
+        return _litellm()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 @app.post("/api/connections/github/test", dependencies=PANEL_ACTION)
@@ -1684,14 +1699,16 @@ async def ingest_sentry_webhook(
         result = {"status": "duplicate", "event_id": event.event_id}
     outcome = str(result.get("status") or "?")
     where = f"{event.exception_type} · {event.culprit_file}"
-    webhook_log.record(
-        "sentry",
-        resource,
-        # O andamento do ciclo fica no incidente: a entrega em si já terminou.
-        "incident" if outcome == "queued" else outcome,
-        where,
-        event_id=result.get("event_id"),
-    )
+    if outcome == "queued":
+        webhook_log.record(
+            "sentry",
+            resource,
+            "incident",
+            where,
+            event_id=str(result.get("event_id") or event.event_id),
+        )
+    else:
+        webhook_log.record("sentry", resource, outcome, where)
     return JSONResponse(result, status_code=202)
 
 

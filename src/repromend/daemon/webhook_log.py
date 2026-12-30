@@ -57,34 +57,26 @@ class WebhookLog:
         except OSError as exc:
             logger.warning("Não deu para gravar as entregas de webhook: %s", type(exc).__name__)
 
-    def close_unfinished(self) -> None:
-        """Ao iniciar: nada que ficou "queued" num daemon anterior continua rodando."""
-        with self._lock:
-            pending = [item for item in self._deliveries if item.get("result") == "queued"]
-            for item in pending:
-                # Na 1.1.0, a entrega do Sentry que virava incidente ficava "queued" para sempre.
-                item["result"] = "interrupted" if item["source"] == "github" else "incident"
-            if pending:
-                self._save()
-
     def record(
         self,
         source: WebhookSource,
         event: str,
         result: str,
         detail: str = "",
+        *,
         event_id: str | None = None,
     ) -> str:
         """Guarda uma entrega com assinatura válida e devolve o id para `update`."""
-        delivery = {
+        delivery: dict[str, Any] = {
             "id": uuid.uuid4().hex,
             "at": _now(),
             "source": source,
             "event": event[:60],
             "result": result,
             "detail": detail[:MAX_DETAIL_CHARS],
-            "event_id": event_id,
         }
+        if event_id:
+            delivery["event_id"] = event_id[:80]
         with self._lock:
             mine = [item for item in self._deliveries if item["source"] == source]
             others = [item for item in self._deliveries if item["source"] != source]
@@ -99,6 +91,19 @@ class WebhookLog:
                     item.update(result=result, detail=detail[:MAX_DETAIL_CHARS])
                     self._save()
                     return
+
+    def mark_interrupted(self) -> int:
+        """Ao iniciar: nenhuma entrega que ficou em andamento num daemon anterior ainda roda."""
+        changed = 0
+        with self._lock:
+            for item in self._deliveries:
+                if item.get("result") == "queued":
+                    # Na 1.1.0, a entrega do Sentry que virava incidente ficava "queued".
+                    item["result"] = "incident" if item["source"] == "sentry" else "interrupted"
+                    changed += 1
+            if changed:
+                self._save()
+        return changed
 
     def reject(self, source: WebhookSource) -> None:
         """Conta uma entrega com assinatura ausente ou errada (só em memória)."""

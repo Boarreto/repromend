@@ -8,9 +8,9 @@ import time
 from pathlib import Path
 from typing import Any
 
-import litellm
 import pytest
 
+from repromend.daemon.orchestrator import loop
 from repromend.daemon.orchestrator.loop import HealingOrchestrator, ReproTestProposal
 from repromend.daemon.orchestrator.manual_llm import ManualLLMExchange, is_manual_model
 
@@ -93,7 +93,7 @@ def test_api_base_is_passed_to_litellm(monkeypatch: pytest.MonkeyPatch) -> None:
         captured.update(kwargs)
         return _Response()
 
-    monkeypatch.setattr(litellm, "completion", fake_completion)
+    monkeypatch.setattr(loop.litellm, "completion", fake_completion)
     orchestrator = HealingOrchestrator(
         model="ollama_chat/qwen",
         runner=None,  # type: ignore[arg-type]
@@ -132,7 +132,7 @@ def _retry_orchestrator(monkeypatch: pytest.MonkeyPatch, failures: list[Exceptio
             raise failures.pop(0)
         return _Response()
 
-    monkeypatch.setattr(litellm, "completion", fake_completion)
+    monkeypatch.setattr(loop.litellm, "completion", fake_completion)
     steps: list[tuple[str, dict[str, Any]]] = []
     orchestrator = HealingOrchestrator(
         model="gemini/gemini-3.8-flash",
@@ -148,7 +148,7 @@ def _retry_orchestrator(monkeypatch: pytest.MonkeyPatch, failures: list[Exceptio
 
 
 def _busy() -> Exception:
-    return litellm.ServiceUnavailableError("high demand", "gemini", "gemini-3.8-flash")
+    return loop.litellm.ServiceUnavailableError("high demand", "gemini", "gemini-3.8-flash")
 
 
 def test_busy_model_is_retried_with_growing_waits(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -166,7 +166,7 @@ def test_busy_model_is_retried_with_growing_waits(monkeypatch: pytest.MonkeyPatc
 def test_gives_up_after_the_last_retry(monkeypatch: pytest.MonkeyPatch) -> None:
     orchestrator, calls, waits, _ = _retry_orchestrator(monkeypatch, [_busy() for _ in range(5)])
 
-    with pytest.raises(litellm.ServiceUnavailableError):
+    with pytest.raises(loop.litellm.ServiceUnavailableError):
         orchestrator._call_structured_llm("P", ReproTestProposal)
 
     assert len(calls) == 4
@@ -174,10 +174,10 @@ def test_gives_up_after_the_last_retry(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_other_errors_are_not_retried(monkeypatch: pytest.MonkeyPatch) -> None:
-    bad_key = litellm.AuthenticationError("invalid key", "gemini", "gemini-3.8-flash")
+    bad_key = loop.litellm.AuthenticationError("invalid key", "gemini", "gemini-3.8-flash")
     orchestrator, calls, waits, _ = _retry_orchestrator(monkeypatch, [bad_key])
 
-    with pytest.raises(litellm.AuthenticationError):
+    with pytest.raises(loop.litellm.AuthenticationError):
         orchestrator._call_structured_llm("P", ReproTestProposal)
 
     assert len(calls) == 1

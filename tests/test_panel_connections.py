@@ -10,7 +10,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-import litellm
 import pytest
 from fastapi.testclient import TestClient
 
@@ -153,12 +152,12 @@ def test_llm_test_uses_the_saved_key_and_hides_it_in_errors(
         seen.update(kwargs)
         raise RuntimeError(f"Incorrect API key provided: {KEY}")
 
-    monkeypatch.setattr(litellm, "completion", failing)
+    monkeypatch.setattr(api.litellm, "completion", failing)
     result = client.post("/api/connections/llm/test", headers=PANEL).json()
     assert seen["api_key"] == KEY and seen["timeout"] == 30
     assert not result["ok"] and KEY not in result["message"]
 
-    monkeypatch.setattr(litellm, "completion", lambda **kw: SimpleNamespace())
+    monkeypatch.setattr(api.litellm, "completion", lambda **kw: SimpleNamespace())
     assert client.post("/api/connections/llm/test", headers=PANEL).json()["ok"]
 
 
@@ -249,7 +248,7 @@ def test_llm_test_shows_a_plain_message_not_the_exception(
     def failing(**_kwargs: Any) -> Any:
         raise AuthenticationError("Traceback (most recent call last): segredo interno")
 
-    monkeypatch.setattr(litellm, "completion", failing)
+    monkeypatch.setattr(api.litellm, "completion", failing)
     message = client.post("/api/connections/llm/test", headers=PANEL).json()["message"]
     assert message == "O provedor recusou a chave. Confira a chave e o modelo."
 
@@ -264,3 +263,18 @@ def test_model_name_check_is_fast_on_hostile_input(store: SettingsStore) -> None
     assert time.monotonic() - started < 1
     store.update({"llm_model": "gemini/gemini-3.5-flash"})
     store.update({"llm_model": "openrouter/meta-llama/llama-4:free"})
+
+
+def test_connection_time_does_not_include_loading_litellm(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api.settings.update({"llm_model": "gemini/teste", "llm_api_key": "chave-ficticia"})
+    clock = [0.0]
+
+    def load() -> SimpleNamespace:
+        clock[0] += 20
+        return SimpleNamespace(completion=lambda **_: None)
+
+    monkeypatch.setattr(api, "_litellm", load)
+    monkeypatch.setattr(api, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    assert api.api_test_llm()["latency_ms"] == 0

@@ -10,7 +10,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-import litellm
 import pytest
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
@@ -186,7 +185,9 @@ def test_a_saved_model_can_be_tested_before_switching(
     store.update({"llm_model": CLAUDE, "llm_api_key": KEY_A})
     store.save_model(GEMINI, KEY_G)
     calls: list[dict[str, Any]] = []
-    monkeypatch.setattr(litellm, "completion", lambda **kw: calls.append(kw) or SimpleNamespace())
+    monkeypatch.setattr(
+        api.litellm, "completion", lambda **kw: calls.append(kw) or SimpleNamespace()
+    )
     url = "/api/connections/llm/test"
     assert client.post(url, json={"model": GEMINI}, headers=PANEL).json()["ok"]
     assert (calls[0]["model"], calls[0]["api_key"]) == (GEMINI, KEY_G)
@@ -207,7 +208,7 @@ def test_keys_of_models_not_in_use_stay_out_of_the_log(
     def failing(**_: Any) -> Any:
         raise RuntimeError(f"chave recusada: {KEY_G}")
 
-    monkeypatch.setattr(litellm, "completion", failing)
+    monkeypatch.setattr(api.litellm, "completion", failing)
     client.post("/api/connections/llm/test", json={"model": GEMINI}, headers=PANEL)
     assert "chave recusada" in caplog.text and KEY_G not in caplog.text
 

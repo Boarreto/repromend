@@ -12,7 +12,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-import litellm
 import pytest
 from fastapi import HTTPException
 
@@ -194,7 +193,7 @@ def test_llm_call_has_a_timeout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         ).model_dump_json()
         return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
 
-    monkeypatch.setattr(litellm, "completion", fake_completion)
+    monkeypatch.setattr(loop.litellm, "completion", fake_completion)
     orchestrator = HealingOrchestrator(
         model="anthropic/x",
         runner=None,

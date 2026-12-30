@@ -1172,5 +1172,5 @@ def test_sentry_delivery_opens_its_incident(panel_page: Page, panel_url: str) ->
     live = panel_page.locator("#webhook-live")
     expect(live).to_contain_text("interrompido")
     expect(live).to_contain_text("reenvie a entrega em Recent Deliveries")
-    live.get_by_role("button", name="Abrir incidente").click()
+    live.get_by_role("link", name="Abrir incidente").click()
     expect(panel_page).to_have_url(re.compile(r"#incidents/inc-fail-02$"))
