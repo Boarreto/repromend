@@ -5189,6 +5189,8 @@
       "Rode git -C \"{0}\" rm --cached settings.json e faça um commit: o arquivo continua no disco. Se uma chave já entrou em algum commit, troque-a no provedor.": "Run git -C \"{0}\" rm --cached settings.json and commit: the file stays on disk. If a key is already in a commit, replace it at the provider.",
       "O Git não ignora a pasta que guarda as chaves do painel: {0}": "Git does not ignore the folder that holds the panel's keys: {0}",
       "Acrescente settings.json e os demais arquivos do ReproMend ao .gitignore, ou use em REPROMEND_STATE_DIR uma pasta só para ele. Antes disso, um git add . levaria as chaves.": "Add settings.json and ReproMend's other files to .gitignore, or point REPROMEND_STATE_DIR to a folder of its own. Until then, a git add . would take the keys.",
+      "PR #{0}: substituído por commit mais novo.": "PR #{0}: superseded by a newer commit.",
+      "PR #{0}: não retomado (mais de {1} h).": "PR #{0}: not resumed (older than {1} h).",
     };
     const LANG_KEY = "repromend.lang";
     const savedLang = localStorage.getItem(LANG_KEY);

@@ -331,6 +331,34 @@ def resume_pending_jobs() -> list[str]:
         _dispatch(event)
     if resumed:
         logger.info("Retomados %s incidente(s) de antes do reinício", len(resumed))
+    resume_pending_audits()
+    return resumed
+
+
+def resume_pending_audits() -> list[str]:
+    """Reexecuta, no máximo uma vez, auditorias de PR interrompidas antes do reinício."""
+    resumed: list[str] = []
+    for delivery_id, audit in webhook_log.resumable_audits(max_age_hours=RESUME_MAX_AGE_HOURS):
+        try:
+            validate_git_ref(audit["base_sha"], "base_sha")
+            validate_git_ref(audit["head_sha"], "head_sha")
+        except ValueError as exc:
+            webhook_log.update(
+                delivery_id, "error", _scrub(f"PR #{audit['pr_number']}: {exc}", max_chars=300)
+            )
+            continue
+        if _run_proactive_job(
+            base_sha=audit["base_sha"],
+            head_sha=audit["head_sha"],
+            pr_number=audit["pr_number"],
+            repo_full_name=audit["repo_full_name"],
+            title=audit["title"],
+            delivery_id=delivery_id,
+            resumed=True,
+        ):
+            resumed.append(delivery_id)
+    if resumed:
+        logger.info("Retomadas %s auditoria(s) de PR de antes do reinício", len(resumed))
     return resumed
 
 
@@ -1558,7 +1586,8 @@ def _run_proactive_job(
     repo_full_name: str | None,
     title: str,
     delivery_id: str | None = None,
-) -> None:
+    resumed: bool = False,
+) -> bool:
     """Executa a auditoria proativa do PR dividindo os slots de concorrência do daemon."""
     try:
         if not _job_slots.acquire(blocking=False):
@@ -1569,6 +1598,14 @@ def _run_proactive_job(
                 _count_job("waiting", -1)
         _count_job("running", 1)
         try:
+            if resumed and delivery_id:
+                if not webhook_log.claim_resumed_audit(delivery_id):
+                    return False
+            elif delivery_id and webhook_log.is_superseded_audit(delivery_id):
+                webhook_log.update(
+                    delivery_id, "ignored", f"PR #{pr_number}: substituído por commit mais novo."
+                )
+                return False
             _wait_for_docker()
             summary = _audit_pr_background(
                 base_sha=base_sha,
@@ -1582,11 +1619,13 @@ def _run_proactive_job(
             _job_slots.release()
         if delivery_id:
             webhook_log.update(delivery_id, "done", f"PR #{pr_number}: {summary}")
+        return True
     except Exception as exc:
         logger.error("Auditoria proativa do PR #%s falhou: %s", pr_number, _scrub(repr(exc)))
         if delivery_id:
             detail = _scrub(f"PR #{pr_number}: {exc}", max_chars=300)
             webhook_log.update(delivery_id, "error", detail)
+        return True
 
 
 @app.post("/webhooks/github")
@@ -1661,7 +1700,19 @@ async def github_webhook(request: Request, background_tasks: BackgroundTasks) ->
     raw_title = pr_data.get("title")
     title = raw_title if isinstance(raw_title, str) else ""
 
-    delivery_id = webhook_log.record("github", event_type, "queued", f"PR #{pr_number}")
+    delivery_id = webhook_log.record(
+        "github",
+        event_type,
+        "queued",
+        f"PR #{pr_number}",
+        audit={
+            "base_sha": base_sha,
+            "head_sha": head_sha,
+            "pr_number": pr_number,
+            "repo_full_name": repo_full_name,
+            "title": title[:300],
+        },
+    )
     background_tasks.add_task(
         _run_proactive_job,
         base_sha=base_sha,
