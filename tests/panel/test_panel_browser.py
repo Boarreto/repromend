@@ -1298,3 +1298,16 @@ def test_sentry_delivery_opens_its_incident(panel_page: Page, panel_url: str) ->
     expect(live).to_contain_text("reenvie a entrega em Recent Deliveries")
     live.get_by_role("link", name="Abrir incidente").click()
     expect(panel_page).to_have_url(re.compile(r"#incidents/inc-fail-02$"))
+
+
+def test_export_csv_shows_a_message_when_it_fails(panel_page: Page, panel_url: str) -> None:
+    panel_page.goto(f"{panel_url}/ui#incidents")
+    expect(panel_page.locator("#list .item")).to_have_count(14)
+    panel_page.route(
+        re.compile(r"/api/incidents\?.*offset="),
+        lambda route: route.fulfill(status=500, json={"detail": "falha fictícia"}),
+    )
+    button = panel_page.locator("#filter-export")
+    button.click()
+    expect(panel_page.get_by_text("Não foi possível exportar: falha fictícia")).to_be_visible()
+    expect(button).to_be_enabled()

@@ -5009,6 +5009,7 @@
       "Com incidente": "Has incidents",
       "Limpar": "Clear",
       "Exportar CSV": "Export CSV",
+      "Não foi possível exportar: {0}": "Could not export: {0}",
       "recebido": "received",
       "corrigido": "fixed",
       "bloqueado": "blocked",
@@ -9445,8 +9446,18 @@
       document.getElementById("filter-to").value = "";
       applyFilterAndReload();
     };
-    document.getElementById("filter-export").onclick = async () => {
-      const incidents = await fetchFilteredIncidents();
+    document.getElementById("filter-export").onclick = async (ev) => {
+      const button = ev.currentTarget;
+      let incidents;
+      button.disabled = true;
+      try {
+        incidents = await fetchFilteredIncidents();
+      } catch (err) {
+        toast(tr`Não foi possível exportar: ${err.message}`, true);
+        return;
+      } finally {
+        button.disabled = false;
+      }
       const blob = new Blob([incidentsCsv(incidents)], { type: "text/csv;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const link = el("a", { href: url, download: "repromend-incidents.csv" });
