@@ -5625,7 +5625,37 @@
 
     // Filtro da lista de incidentes. `outcome` vem dos chips; `agent` e `day` chegam por
     // clique no dashboard e aparecem como chip removível.
-    const listFilter = { outcome: "all", agent: null, day: null, q: "", from: "", to: "" };
+    const FILTER_KEY = "repromend.incidents.filter";
+    const FILTER_OUTCOMES = ["all", "failed", "pending", "fixed", "external"];
+    function savedListFilter() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(FILTER_KEY) || "{}");
+        if (!saved || typeof saved !== "object") return {};
+        const restored = {};
+        if (typeof saved.q === "string") restored.q = saved.q;
+        for (const key of ["from", "to"]) {
+          if (typeof saved[key] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(saved[key])) {
+            restored[key] = saved[key];
+          }
+        }
+        if (FILTER_OUTCOMES.includes(saved.outcome)) restored.outcome = saved.outcome;
+        return restored;
+      } catch (_) {
+        return {};
+      }
+    }
+    function saveListFilter() {
+      try {
+        localStorage.setItem(FILTER_KEY, JSON.stringify({
+          q: listFilter.q, from: listFilter.from, to: listFilter.to, outcome: listFilter.outcome,
+        }));
+      } catch (_) { /* sem armazenamento (modo privado): o filtro vale só nesta página */ }
+    }
+    // Um link de alerta (?incident=<id> ou #incidents/<id>) precisa abrir o incidente
+    // pedido; por isso o filtro salvo não é restaurado quando o endereço já o nomeia.
+    const listFilter = Object.assign(
+      { outcome: "all", agent: null, day: null, q: "", from: "", to: "" },
+      selected ? {} : savedListFilter());
     const FILTER_CHIPS = [
       { key: "all", label: tr("Todos") },
       { key: "failed", label: tr("Precisam de você") },
@@ -5675,7 +5705,7 @@
         const shown = formatDisplayDate(listFilter.to);
         if (toEl.value !== shown) toEl.value = shown;
       }
-      if (clearEl) clearEl.hidden = !(listFilter.q || listFilter.from || listFilter.to);
+      if (clearEl) clearEl.hidden = !(listFilter.q || listFilter.from || listFilter.to || listFilter.outcome !== "all");
     }
 
     function localDayBound(ymd, endOfDay) {
@@ -5688,6 +5718,7 @@
 
     function openIncidents(filter = {}) {
       Object.assign(listFilter, { outcome: "all", agent: null, day: null, q: "", from: "", to: "" }, filter);
+      saveListFilter();
       syncSearchControls();
       selected = null;
       openKeys.clear();
@@ -9174,6 +9205,7 @@
     let calMonth = new Date().getMonth();
 
     function applyFilterAndReload() {
+      saveListFilter();
       syncSearchControls();
       loadList(true).then(() => loadDetail());
     }
@@ -9388,6 +9420,7 @@
       listFilter.q = "";
       listFilter.from = "";
       listFilter.to = "";
+      listFilter.outcome = "all";
       closeCalendar();
       document.getElementById("filter-from").value = "";
       document.getElementById("filter-to").value = "";
