@@ -1198,3 +1198,27 @@ def test_incident_filters_survive_reload_and_clear(panel_page: Page, panel_url: 
     expect(panel_page.locator("#filter-q")).to_have_value("")
     expect(chips.filter(has_text="Todos")).to_have_attribute("aria-pressed", "true")
     expect(items).to_have_count(14)
+
+
+def test_incident_link_opens_target_even_with_saved_filter(
+    panel_page: Page, panel_url: str
+) -> None:
+    """Um link para um incidente (?incident= ou hash) não pode ser escondido pelo filtro salvo."""
+    panel_page.goto(f"{panel_url}/ui#incidents")
+    expect(panel_page.locator("#list .item")).to_have_count(14)
+    chips = panel_page.locator("#filters button.chip")
+    chips.filter(has_text="Externos").click()
+    expect(chips.filter(has_text="Externos")).to_have_attribute("aria-pressed", "true")
+    expect(panel_page.locator("#list .item")).to_have_count(1)
+
+    panel_page.goto(f"{panel_url}/ui?incident=inc-fail-02")
+    expect(panel_page.locator("#tab-incidents")).to_have_attribute("aria-selected", "true")
+    expect(panel_page.locator("#detail")).to_contain_text("inc-fail-02")
+    expect(panel_page.locator("#detail")).not_to_contain_text("inc-ext-01")
+    expect(chips.filter(has_text="Todos")).to_have_attribute("aria-pressed", "true")
+
+    chips.filter(has_text="Externos").click()
+    expect(panel_page.locator("#list .item")).to_have_count(1)
+    panel_page.goto(f"{panel_url}/ui#incidents/inc-fail-02")
+    expect(panel_page.locator("#detail")).to_contain_text("inc-fail-02")
+    expect(chips.filter(has_text="Todos")).to_have_attribute("aria-pressed", "true")

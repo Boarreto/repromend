@@ -5648,8 +5648,11 @@
         }));
       } catch (_) { /* sem armazenamento (modo privado): o filtro vale só nesta página */ }
     }
+    // Um link de alerta (?incident=<id> ou #incidents/<id>) precisa abrir o incidente
+    // pedido; por isso o filtro salvo não é restaurado quando o endereço já o nomeia.
     const listFilter = Object.assign(
-      { outcome: "all", agent: null, day: null, q: "", from: "", to: "" }, savedListFilter());
+      { outcome: "all", agent: null, day: null, q: "", from: "", to: "" },
+      selected ? {} : savedListFilter());
     const FILTER_CHIPS = [
       { key: "all", label: tr("Todos") },
       { key: "failed", label: tr("Precisam de você") },
