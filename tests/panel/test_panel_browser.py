@@ -1181,7 +1181,7 @@ def test_export_filtered_incidents_as_csv(panel_page: Page, panel_url: str) -> N
     assert download.suggested_filename == "repromend-incidents.csv"
     path = download.path()
     assert path is not None
-    rows = list(csv.reader(io.StringIO(Path(path).read_text(encoding="utf-8"))))
+    rows = list(csv.reader(io.StringIO(Path(path).read_text(encoding="utf-8-sig"))))
 
     assert rows[0] == ["date", "status", "agent", "file", "exception_type"]
     assert len(rows) == 2
@@ -1235,10 +1235,55 @@ def test_export_csv_neutralises_formula_cells(panel_page: Page, panel_url: str) 
         panel_page.locator("#filter-export").click()
     path = caught.value.path()
     assert path is not None
-    rows = list(csv.reader(io.StringIO(Path(path).read_text(encoding="utf-8"))))[1:]
+    rows = list(csv.reader(io.StringIO(Path(path).read_text(encoding="utf-8-sig"))))[1:]
     assert sorted(tuple(row[2:]) for row in rows) == sorted(
         [
             ("'+agent", "'@app/evil.py", "'=1+1"),
             ("'@agent", "'-app/other.py", "'-2"),
         ]
     )
+
+
+def test_export_csv_includes_all_filtered_incidents(panel_page: Page, panel_url: str) -> None:
+    """Exportar CSV carrega todas as páginas do filtro, não só as que já estão na tela."""
+    import csv
+    import io
+    from urllib.parse import parse_qs, urlparse
+
+    now_iso = datetime.now(UTC).isoformat()
+    base = {
+        "timestamp": now_iso,
+        "exception_message": "formula",
+        "culprit_function": "run",
+        "culprit_file": "app/modules/pedidos/gateway.py",
+        "agent": "pedidos-guardian",
+        "status": "fixed",
+        "last_step": "pr",
+        "updated_at": now_iso,
+    }
+    incidents = [
+        {
+            **base,
+            "event_id": f"inc-many-{index:03d}",
+            "exception_type": f"erro {index} não reproduziu",
+        }
+        for index in range(260)
+    ]
+
+    def route_incidents(route: Route) -> None:
+        query = parse_qs(urlparse(route.request.url).query)
+        limit = int(query.get("limit", ["50"])[0])
+        offset = int(query.get("offset", ["0"])[0])
+        route.fulfill(json={"incidents": incidents[offset : offset + limit]})
+
+    panel_page.route(re.compile(r"/api/incidents\?.*$"), route_incidents)
+    panel_page.goto(f"{panel_url}/ui#incidents")
+    expect(panel_page.locator("#list .item")).to_have_count(200)
+
+    with panel_page.expect_download() as caught:
+        panel_page.locator("#filter-export").click()
+    path = caught.value.path()
+    assert path is not None
+    rows = list(csv.reader(io.StringIO(Path(path).read_text(encoding="utf-8-sig"))))
+    assert len(rows) == 261
+    assert {row[4] for row in rows[1:]} == {f"erro {index} não reproduziu" for index in range(260)}

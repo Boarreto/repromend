@@ -5726,6 +5726,42 @@
       return matchesQueryAndDate(inc);
     }
 
+    // Parâmetros da API para o filtro atual (o mesmo usado pela lista e pela exportação).
+    function incidentListParams() {
+      const params = new URLSearchParams();
+      if (listFilter.q.trim()) params.set("q", listFilter.q.trim());
+      if (listFilter.agent) params.set("agent", listFilter.agent);
+      let from = listFilter.from && localDayBound(listFilter.from, false);
+      let to = listFilter.to && localDayBound(listFilter.to, true);
+      if (listFilter.day) {
+        const start = localDayBound(listFilter.day.key, false);
+        const end = localDayBound(listFilter.day.key, true);
+        if (!from || start > from) from = start;
+        if (!to || end < to) to = end;
+      }
+      if (from) params.set("since", from.toISOString());
+      // O navegador usa milissegundos e os eventos podem incluir microssegundos.
+      if (to) params.set("until", to.toISOString().replace(".999Z", ".999999Z"));
+      return { params, from, to };
+    }
+
+    // Carrega todos os incidentes que casam com o filtro atual, página a página,
+    // para a exportação não ficar limitada ao que já está carregado na tela.
+    async function fetchFilteredIncidents() {
+      const { params, from, to } = incidentListParams();
+      if (from && to && from > to) return [];
+      const rows = new Map();
+      const size = 500;
+      for (let offset = 0; ; offset += size) {
+        params.set("limit", size);
+        params.set("offset", offset);
+        const page = (await getJson(`/api/incidents?${params}`)).incidents;
+        for (const inc of page) rows.set(inc.event_id, inc);
+        if (page.length < size) break;
+      }
+      return [...rows.values()].filter(matchesFilter);
+    }
+
     // Exportação CSV da lista filtrada. Células que começam com =, +, - ou @ recebem um
     // apóstrofo para a planilha não interpretar o texto como fórmula.
     function csvCell(value) {
@@ -5735,6 +5771,7 @@
       return text;
     }
 
+    // O BOM (\ufeff) no começo faz o Excel no Windows abrir os acentos como UTF-8.
     function incidentsCsv(incidents) {
       const rows = [["date", "status", "agent", "file", "exception_type"]];
       for (const inc of incidents) {
@@ -5746,7 +5783,7 @@
           inc.exception_type || "",
         ]);
       }
-      return rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+      return `\ufeff${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}`;
     }
 
     function renderFilters(incidents) {
@@ -5782,7 +5819,6 @@
 
     const incidentPageSize = 200;
     let listLimit = incidentPageSize;
-    let visibleIncidents = [];
     let listScope = "";
     let listRequest = 0;
     let listLoading = false;
@@ -5794,20 +5830,7 @@
       const live = document.getElementById("live");
       const list = document.getElementById("list");
       try {
-        const params = new URLSearchParams();
-        if (listFilter.q.trim()) params.set("q", listFilter.q.trim());
-        if (listFilter.agent) params.set("agent", listFilter.agent);
-        let from = listFilter.from && localDayBound(listFilter.from, false);
-        let to = listFilter.to && localDayBound(listFilter.to, true);
-        if (listFilter.day) {
-          const start = localDayBound(listFilter.day.key, false);
-          const end = localDayBound(listFilter.day.key, true);
-          if (!from || start > from) from = start;
-          if (!to || end < to) to = end;
-        }
-        if (from) params.set("since", from.toISOString());
-        // O navegador usa milissegundos e os eventos podem incluir microssegundos.
-        if (to) params.set("until", to.toISOString().replace(".999Z", ".999999Z"));
+        const { params, from, to } = incidentListParams();
         const filtered = params.size > 0;
         const scope = params.toString();
         if (scope !== listScope) {
@@ -5845,7 +5868,6 @@
           if (inc.timestamp) incidentDays.add(toYmd(new Date(inc.timestamp)));
         }
         const incidents = all.filter(matchesFilter);
-        visibleIncidents = incidents;
         const nextSelected = incidents.length
           ? (selected && incidents.some((inc) => inc.event_id === selected) ? selected : incidents[0].event_id)
           : null;
@@ -9404,8 +9426,9 @@
       document.getElementById("filter-to").value = "";
       applyFilterAndReload();
     };
-    document.getElementById("filter-export").onclick = () => {
-      const blob = new Blob([incidentsCsv(visibleIncidents)], { type: "text/csv;charset=utf-8" });
+    document.getElementById("filter-export").onclick = async () => {
+      const incidents = await fetchFilteredIncidents();
+      const blob = new Blob([incidentsCsv(incidents)], { type: "text/csv;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const link = el("a", { href: url, download: "repromend-incidents.csv" });
       link.click();
