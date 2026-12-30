@@ -223,9 +223,7 @@ def test_cooldown_list_hides_expired_and_removed_agents(client: TestClient) -> N
     assert {entry["fingerprint"] for entry in listing} == {"fp-active"}
 
     # Hiding an expired entry must not delete it or its occurrence count.
-    stored = {
-        entry["fingerprint"]: entry for entry in api.cooldown_store.list_entries(limit=50)
-    }
+    stored = {entry["fingerprint"]: entry for entry in api.cooldown_store.list_entries(limit=50)}
     assert stored["fp-expired"]["occurrences"] == 2
     assert stored["fp-removed"]["occurrences"] == 1
 

@@ -828,10 +828,11 @@ def _active_cooldowns(limit: int) -> list[dict[str, Any]]:
     for entry in cooldown_store.list_entries(limit=200):
         agent_name = entry["agent_name"]
         # Entradas externas não pertencem a um agente configurado; usam o prazo padrão.
+        # Limitação conhecida: quando o arquivo tem agente, enqueue_error_event usa o
+        # cooldown_minutes desse agente, mas o banco grava agent_name="external".
+        # Assim a entrada some da lista pelo prazo padrão antes do fim do bloqueio real.
         minutes = (
-            EXTERNAL_COOLDOWN_MINUTES
-            if agent_name == "external"
-            else by_agent.get(agent_name)
+            EXTERNAL_COOLDOWN_MINUTES if agent_name == "external" else by_agent.get(agent_name)
         )
         if minutes is None:
             # Agente removido do agent-scope.yaml não bloqueia mais nada.
