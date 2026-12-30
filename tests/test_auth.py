@@ -29,6 +29,7 @@ PROTECTED = [
     "/api/security",
     "/api/incidents/nope/patch",
     "/incidents",
+    "/metrics",
 ]
 
 

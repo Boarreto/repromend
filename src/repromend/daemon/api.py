@@ -42,6 +42,7 @@ from repromend.daemon.ingest import (
     SentryAdapter,
     verify_sentry_signature,
 )
+from repromend.daemon.metrics import PROMETHEUS_CONTENT_TYPE, render_prometheus_metrics
 from repromend.daemon.orchestrator.loop import HealingOrchestrator, HealingOutcome
 from repromend.daemon.orchestrator.manual_llm import is_manual_model
 from repromend.daemon.patch_diff import patch_diff, unified_patch
@@ -223,7 +224,7 @@ async def limit_body_size(request: Request, call_next: Any) -> Response:
     response.headers.setdefault("Referrer-Policy", "no-referrer")
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
     path = request.url.path
-    if path.startswith("/api/") or path == "/incidents":
+    if path.startswith("/api/") or path in {"/incidents", "/metrics"}:
         response.headers.setdefault("Cache-Control", "no-store")
     elif path == "/ui":
         response.headers.setdefault("Cache-Control", "no-store")
@@ -457,6 +458,24 @@ def _save_new_event(event: ErrorEvent) -> None:
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "version": __version__}
+
+
+@app.get("/metrics", dependencies=PROTECTED)
+def prometheus_metrics() -> PlainTextResponse:
+    """Operational metrics in Prometheus text exposition format (0.0.4)."""
+    by_result = event_store.count_by_status()
+    with _jobs_lock:
+        running = _jobs["running"]
+        waiting = _jobs["waiting"]
+    usage = TokenUsageStore(STATE_DIR).summary()
+    body = render_prometheus_metrics(
+        incidents_by_result=by_result,
+        cycles_running=running,
+        cycles_waiting=waiting,
+        tokens_prompt_month=int(usage["prompt_tokens"]),
+        tokens_completion_month=int(usage["completion_tokens"]),
+    )
+    return PlainTextResponse(body, media_type=PROMETHEUS_CONTENT_TYPE)
 
 
 @app.get("/incidents", dependencies=PROTECTED)

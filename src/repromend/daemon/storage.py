@@ -331,6 +331,24 @@ class EventStore:
             return None
         return loaded if isinstance(loaded, dict) else None
 
+    def count_by_status(self) -> dict[str, int]:
+        """Conta todos os incidentes armazenados por status, sem ler payloads privados."""
+        counts: dict[str, int] = {}
+        for event_path in self.events_dir.glob("*.json"):
+            event_id = event_path.stem
+            if not is_safe_event_id(event_id):
+                continue
+            outcome_path = self._path_or_none(self.outcomes_dir, event_id, ".json")
+            outcome = (
+                self._read_json(outcome_path)
+                if outcome_path is not None and outcome_path.is_file()
+                else None
+            )
+            progress = [] if outcome is not None else self.read_progress(event_id)
+            status = _status_of(progress, outcome)
+            counts[status] = counts.get(status, 0) + 1
+        return dict(sorted(counts.items()))
+
     def list_incidents(
         self,
         limit: int = 50,
