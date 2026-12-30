@@ -1287,3 +1287,14 @@ def test_export_csv_includes_all_filtered_incidents(panel_page: Page, panel_url:
     rows = list(csv.reader(io.StringIO(Path(path).read_text(encoding="utf-8-sig"))))
     assert len(rows) == 261
     assert {row[4] for row in rows[1:]} == {f"erro {index} não reproduziu" for index in range(260)}
+
+
+def test_sentry_delivery_opens_its_incident(panel_page: Page, panel_url: str) -> None:
+    api.webhook_log.record("sentry", "error", "incident", "KeyError", event_id="inc-fail-02")
+    api.webhook_log.record("github", "pull_request", "interrupted", "PR #1")
+    panel_page.goto(f"{panel_url}/ui#connections/webhooks")
+    live = panel_page.locator("#webhook-live")
+    expect(live).to_contain_text("interrompido")
+    expect(live).to_contain_text("reenvie a entrega em Recent Deliveries")
+    live.get_by_role("link", name="Abrir incidente").click()
+    expect(panel_page).to_have_url(re.compile(r"#incidents/inc-fail-02$"))

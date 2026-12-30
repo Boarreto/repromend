@@ -13,7 +13,6 @@ from fnmatch import fnmatch
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, Literal, TypeVar
 
-import litellm
 from pydantic import BaseModel, Field
 
 from repromend.daemon.git_repo import read_file, resolve_commit
@@ -205,13 +204,38 @@ class HealingOutcome(BaseModel):
     injection_hints: list[str] = Field(default_factory=list)
 
 
-# Erros passageiros do provedor (sobrecarga, limite por minuto, falha interna): vale esperar
-# e tentar de novo em vez de perder o ciclo inteiro na primeira resposta.
-TRANSIENT_LLM_ERRORS: tuple[type[Exception], ...] = (
-    litellm.ServiceUnavailableError,
-    litellm.RateLimitError,
-    litellm.InternalServerError,
-)
+def _litellm() -> Any:
+    cached = globals().get("litellm")
+    if cached is not None:
+        return cached
+    import litellm
+
+    globals()["litellm"] = litellm
+    return litellm
+
+
+def _transient_llm_errors() -> tuple[type[Exception], ...]:
+    cached = globals().get("TRANSIENT_LLM_ERRORS")
+    if isinstance(cached, tuple):
+        return cached
+    llm = _litellm()
+    errors: tuple[type[Exception], ...] = (
+        llm.ServiceUnavailableError,
+        llm.RateLimitError,
+        llm.InternalServerError,
+    )
+    globals()["TRANSIENT_LLM_ERRORS"] = errors
+    return errors
+
+
+def __getattr__(name: str) -> Any:
+    if name == "litellm":
+        return _litellm()
+    if name == "TRANSIENT_LLM_ERRORS":
+        return _transient_llm_errors()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 MAX_RETRY_WAIT_SECONDS = 120
 
 
@@ -549,10 +573,12 @@ class HealingOrchestrator:
         extra: dict[str, str] = {"api_base": self.api_base} if self.api_base else {}
         if self.api_key:
             extra["api_key"] = self.api_key
+        llm = _litellm()
+        transient_errors = _transient_llm_errors()
         attempt = 0
         while True:
             try:
-                response = litellm.completion(
+                response = llm.completion(
                     model=self.model,
                     temperature=0.1,
                     messages=[
@@ -567,8 +593,8 @@ class HealingOrchestrator:
                     **extra,
                 )
                 break
-            except TRANSIENT_LLM_ERRORS as exc:
-                if isinstance(exc, litellm.RateLimitError):
+            except transient_errors as exc:
+                if isinstance(exc, llm.RateLimitError):
                     self.token_usage.record_rate_limit()
                 if attempt >= self.llm_retries:
                     raise

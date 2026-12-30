@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### Changed
+- The CLI and the daemon start much faster, because LiteLLM is loaded only when the model is called. `repromend --version` went from about 20 seconds to 2 on a Windows laptop. The first model call after a start takes that time instead.
+- **Clear all**, in the cooldown box, asks for confirmation.
+
+### Fixed
+- Webhook deliveries no longer stay "in progress" forever. A Sentry delivery that starts a cycle links to its incident, and a GitHub audit cut short by a daemon stop is shown as interrupted.
+
 ## [1.1.0]
 
 ### Security

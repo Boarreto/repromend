@@ -4391,6 +4391,10 @@
       "conexão confirmada": "connection confirmed",
       "auditado": "audited",
       "falha externa": "external failure",
+      "virou incidente": "became an incident",
+      "interrompido": "interrupted",
+      "Abrir incidente": "Open incident",
+      "O daemon parou no meio da auditoria. No GitHub, reenvie a entrega em Recent Deliveries.": "The daemon stopped during the audit. On GitHub, send the delivery again in Recent Deliveries.",
       "ignorado": "ignored",
       "repetido": "repeated",
       "falhou": "failed",
@@ -8538,17 +8542,32 @@
     const DELIVERY = {
       ok: ["ok", tr("conexão confirmada")], done: ["ok", tr("auditado")],
       queued: ["warn", tr("em andamento")], external: ["ok", tr("falha externa")],
+      incident: ["ok", tr("virou incidente")], interrupted: ["bad", tr("interrompido")],
       ignored: ["", tr("ignorado")], deduplicated: ["", tr("repetido")], duplicate: ["", tr("repetido")],
       error: ["bad", tr("falhou")],
     };
 
     function deliveryRow(item) {
       const [state, text] = DELIVERY[item.result] || ["", item.result];
+      const meta = [new Date(item.at).toLocaleString(LOCALE), trDaemon(item.detail)].filter(Boolean).join(" · ");
+      const link = item.event_id
+        ? el("a", {
+            href: "#",
+            onclick: (ev) => {
+              ev.preventDefault();
+              selected = item.event_id;
+              openKeys.clear();
+              showView("incidents");
+            },
+          }, tr("Abrir incidente"))
+        : null;
       return el("li", {},
         el("div", { class: "who-copy" },
           el("b", {}, item.event),
           el("div", { class: `who-meta${state === "bad" ? " bad" : ""}` },
-            [new Date(item.at).toLocaleString(LOCALE), trDaemon(item.detail)].filter(Boolean).join(" · "))),
+            meta, link ? (meta ? " · " : "") : null, link),
+          item.result === "interrupted" ? el("div", { class: "who-meta" },
+            tr("O daemon parou no meio da auditoria. No GitHub, reenvie a entrega em Recent Deliveries.")) : null),
         el("span", { class: `pill ${state}` }, text));
     }
 

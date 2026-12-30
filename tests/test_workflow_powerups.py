@@ -4,7 +4,10 @@
 """Testes: export .patch (`git apply`), memória editável, cooldown e modo manual no painel."""
 
 import json
+import sqlite3
 import subprocess
+from contextlib import closing
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -186,6 +189,43 @@ def test_cooldown_list_and_clear_endpoints(client: TestClient) -> None:
     assert all_cleared.status_code == 200
     assert all_cleared.json()["removed"] == 2
     assert all_cleared.json()["cooldowns"] == []
+
+
+def test_cooldown_list_hides_expired_and_removed_agents(client: TestClient) -> None:
+    api.SCOPE_FILE.write_text(
+        "version: 1\n"
+        "agents:\n"
+        "  - name: estoque\n"
+        "    owner_paths: ['app/estoque/**']\n"
+        "    test_commands: {unit: 'pytest'}\n"
+        "    guardrails:\n"
+        "      cooldown_minutes: 5\n",
+        encoding="utf-8",
+    )
+    assert api.cooldown_store.should_process("fp-active", "estoque", 5) is True
+    assert api.cooldown_store.should_process("fp-expired", "estoque", 5) is True
+    assert api.cooldown_store.should_process("fp-expired", "estoque", 5) is False
+    assert api.cooldown_store.should_process("fp-removed", "other-agent", 5) is True
+
+    now = datetime.now(UTC)
+    with closing(sqlite3.connect(api.cooldown_store.db_path)) as conn:
+        conn.execute(
+            "UPDATE incident_cooldowns SET last_triggered_at = ? WHERE fingerprint = ?",
+            ((now - timedelta(minutes=4)).isoformat(), "fp-active"),
+        )
+        conn.execute(
+            "UPDATE incident_cooldowns SET last_triggered_at = ? WHERE fingerprint = ?",
+            ((now - timedelta(minutes=6)).isoformat(), "fp-expired"),
+        )
+        conn.commit()
+
+    listing = client.get("/api/cooldowns").json()["cooldowns"]
+    assert {entry["fingerprint"] for entry in listing} == {"fp-active"}
+
+    # Hiding an expired entry must not delete it or its occurrence count.
+    stored = {entry["fingerprint"]: entry for entry in api.cooldown_store.list_entries(limit=50)}
+    assert stored["fp-expired"]["occurrences"] == 2
+    assert stored["fp-removed"]["occurrences"] == 1
 
 
 def test_manual_response_submission_via_api(client: TestClient) -> None:

@@ -13,13 +13,12 @@ import threading
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any
 from urllib.parse import urlsplit
 
 import httpx
-import litellm
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
@@ -141,6 +140,7 @@ def _prune_loop(days: int, stop: threading.Event) -> None:
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     # Antes de aceitar eventos: depois, a limpeza poderia derrubar a sandbox de um ciclo novo.
     _remove_sandbox_leftovers()
+    webhook_log.mark_interrupted()
     if RESUME_ON_START:
         threading.Thread(target=resume_pending_jobs, name="repromend-resume", daemon=True).start()
     stop_pruning = threading.Event()
@@ -812,11 +812,47 @@ def api_delete_agent_memory(agent_name: str, index: int) -> dict[str, Any]:
     return {"agent": agent_name, "memory": memory}
 
 
+def _active_cooldowns(limit: int) -> list[dict[str, Any]]:
+    """Lista só o que o cooldown ainda bloquearia; linhas expiradas ficam no banco."""
+    try:
+        config = load_scope_config(SCOPE_FILE)
+    except SCOPE_ERRORS:
+        config = None
+    by_agent = (
+        {agent.name: agent.guardrails.cooldown_minutes for agent in config.agents}
+        if config is not None
+        else {}
+    )
+    now = datetime.now(UTC)
+    active: list[dict[str, Any]] = []
+    for entry in cooldown_store.list_entries(limit=200):
+        agent_name = entry["agent_name"]
+        # Entradas externas não pertencem a um agente configurado; usam o prazo padrão.
+        # Limitação conhecida: quando o arquivo tem agente, enqueue_error_event usa o
+        # cooldown_minutes desse agente, mas o banco grava agent_name="external".
+        # Assim a entrada some da lista pelo prazo padrão antes do fim do bloqueio real.
+        minutes = (
+            EXTERNAL_COOLDOWN_MINUTES if agent_name == "external" else by_agent.get(agent_name)
+        )
+        if minutes is None:
+            # Agente removido do agent-scope.yaml não bloqueia mais nada.
+            continue
+        try:
+            triggered_at = datetime.fromisoformat(entry["last_triggered_at"])
+        except (TypeError, ValueError):
+            continue
+        if now - triggered_at < timedelta(minutes=minutes):
+            active.append(entry)
+            if len(active) >= limit:
+                break
+    return active
+
+
 @app.get("/api/cooldowns", dependencies=PROTECTED)
 def api_cooldowns(limit: int = 50) -> dict[str, list[dict[str, Any]]]:
-    """Fingerprints atualmente registrados no cooldown (deduplicação de rajadas)."""
+    """Fingerprints que ainda seriam deduplicados agora."""
     bounded = min(max(1, limit), 200)
-    return {"cooldowns": cooldown_store.list_entries(limit=bounded)}
+    return {"cooldowns": _active_cooldowns(limit=bounded)}
 
 
 @app.delete("/api/ignored-scope", dependencies=PANEL_ACTION)
@@ -830,7 +866,7 @@ def api_clear_ignored_scope() -> dict[str, bool]:
 def api_clear_cooldowns(fingerprint: str | None = None) -> dict[str, Any]:
     """Limpa um cooldown específico ou todos, permitindo retestar o erro imediatamente."""
     removed = cooldown_store.clear(fingerprint=fingerprint)
-    return {"removed": removed, "cooldowns": cooldown_store.list_entries(limit=50)}
+    return {"removed": removed, "cooldowns": _active_cooldowns(limit=50)}
 
 
 @app.get("/api/incidents/{event_id}", dependencies=PROTECTED)
@@ -1241,9 +1277,11 @@ def api_test_llm(ref: ModelRef | None = None) -> dict[str, Any]:
         extra["api_base"] = api_base
     if api_key:
         extra["api_key"] = api_key
+    # Antes do cronômetro: a primeira importação leva segundos e não é demora do modelo.
+    llm = _litellm()
     started = time.monotonic()
     try:
-        litellm.completion(
+        llm.completion(
             model=model,
             messages=[{"role": "user", "content": "Responda apenas: ok"}],
             max_tokens=5,
@@ -1258,6 +1296,22 @@ def api_test_llm(ref: ModelRef | None = None) -> dict[str, Any]:
         return {"ok": False, "message": _llm_error_message(exc)}
     elapsed = int((time.monotonic() - started) * 1000)
     return {"ok": True, "message": f"{model} respondeu em {elapsed} ms.", "latency_ms": elapsed}
+
+
+def _litellm() -> Any:
+    cached = globals().get("litellm")
+    if cached is not None:
+        return cached
+    import litellm
+
+    globals()["litellm"] = litellm
+    return litellm
+
+
+def __getattr__(name: str) -> Any:
+    if name == "litellm":
+        return _litellm()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 @app.post("/api/connections/github/test", dependencies=PANEL_ACTION)
@@ -1681,7 +1735,16 @@ async def ingest_sentry_webhook(
         result = {"status": "duplicate", "event_id": event.event_id}
     outcome = str(result.get("status") or "?")
     where = f"{event.exception_type} · {event.culprit_file}"
-    webhook_log.record("sentry", resource, outcome, where)
+    if outcome == "queued":
+        webhook_log.record(
+            "sentry",
+            resource,
+            "incident",
+            where,
+            event_id=str(result.get("event_id") or event.event_id),
+        )
+    else:
+        webhook_log.record("sentry", resource, outcome, where)
     return JSONResponse(result, status_code=202)
 
 

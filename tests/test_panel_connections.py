@@ -263,3 +263,18 @@ def test_model_name_check_is_fast_on_hostile_input(store: SettingsStore) -> None
     assert time.monotonic() - started < 1
     store.update({"llm_model": "gemini/gemini-3.5-flash"})
     store.update({"llm_model": "openrouter/meta-llama/llama-4:free"})
+
+
+def test_connection_time_does_not_include_loading_litellm(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api.settings.update({"llm_model": "gemini/teste", "llm_api_key": "chave-ficticia"})
+    clock = [0.0]
+
+    def load() -> SimpleNamespace:
+        clock[0] += 20
+        return SimpleNamespace(completion=lambda **_: None)
+
+    monkeypatch.setattr(api, "_litellm", load)
+    monkeypatch.setattr(api, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    assert api.api_test_llm()["latency_ms"] == 0
